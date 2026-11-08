@@ -237,7 +237,7 @@
     });
   }
   function errorPage(root, error) {
-    root.innerHTML = `${head('University KPI data unavailable', 'The survey and licensure sections remain available.')}<div class="card kpi-error-page"><p role="alert">${esc(error.message)}</p><button class="btn" type="button" id="kpi-retry">Try again</button></div>`;
+    root.innerHTML = `${head('University KPI Data Unavailable', 'The survey and licensure sections remain available.')}<div class="card kpi-error-page"><p role="alert">${esc(error.message)}</p><button class="btn" type="button" id="kpi-retry">Try again</button></div>`;
     root.querySelector('#kpi-retry').onclick = () => load(root, location.hash.split('?')[0] === '#/kpi-manage' ? renderManage : renderDashboard);
   }
   async function load(root, render) {

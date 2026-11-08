@@ -258,30 +258,30 @@
     el.innerHTML = head('University Financial Performance', 'GAA budget allocation and utilization of MSU – General Santos, FY 2020–2026: appropriations, allotments, obligations and disbursements by expense class.') + subnav('finance') + `
       <div class="stack fin-page">
         <div class="card">
-          <h3>Release rates held at 93–97% every year except 2025</h3>
+          <h3>Release Rates Held at 93–97% Every Year Except 2025</h3>
           <p class="small muted">Appropriation vs. allotment, PhP millions. The percentage is the share of the appropriation released by DBM.</p>
           <div class="chart-box tall"><canvas id="finRelease"></canvas></div>
           <p class="fin-note">2024 includes PhP 2,050M CO not in the baseline GAA. The 2025 gap is the PhP 1,000M ICT project that was not released. 2026 is as of July (appropriation corrected to PhP 964.29M).</p>
         </div>
 
         <div class="card">
-          <h3>GAA appropriation by year</h3>
+          <h3>GAA Appropriation by Year</h3>
           <p class="small muted">The appropriation rose 164% over seven years and peaked in FY 2024.</p>
-          <div class="table-wrap"><table><thead><tr><th>Fiscal year</th><th class="num">GAA appropriation (PhP M)</th><th class="num">Change vs. prior year (PhP M)</th><th class="num">Change (%)</th><th>Main driver</th></tr></thead><tbody>
+          <div class="table-wrap"><table><thead><tr><th>Fiscal Year</th><th class="num">GAA Appropriation (PhP M)</th><th class="num">Change vs. Prior Year (PhP M)</th><th class="num">Change (%)</th><th>Main Driver</th></tr></thead><tbody>
             ${YEARS.map((y, i) => { const t = total(i), p = i ? total(i - 1) : null; return `<tr><td>${y}</td><td class="num">${fmtM(M(t))}</td><td class="num">${p == null ? '—' : signed(M(t - p))}</td><td class="num">${p == null ? '—' : signed((t / p - 1) * 100, 1) + '%'}</td><td>${esc(DRIVERS[i])}</td></tr>`; }).join('')}
           </tbody></table></div>
         </div>
 
         <div class="grid g2">
           <div class="card">
-            <h3>Appropriation by expense class</h3>
+            <h3>Appropriation by Expense Class</h3>
             <p class="small muted">Personnel Services (PS), Maintenance and Other Operating Expenses (MOOE) and Capital Outlay (CO), PhP millions.</p>
             <div class="chart-box tall"><canvas id="finClass"></canvas></div>
           </div>
           <div class="card">
-            <h3>PS share fell from 89.5% to 56.5%</h3>
+            <h3>PS Share Fell From 89.5% to 56.5%</h3>
             <p class="small muted">GAA appropriation by expense class (PhP M).</p>
-            <div class="table-wrap"><table><thead><tr><th>Year</th><th class="num">PS</th><th class="num">MOOE</th><th class="num">CO</th><th class="num">Total</th><th class="num">PS share</th></tr></thead><tbody>
+            <div class="table-wrap"><table><thead><tr><th>Year</th><th class="num">PS</th><th class="num">MOOE</th><th class="num">CO</th><th class="num">Total</th><th class="num">PS Share</th></tr></thead><tbody>
               ${YEARS.map((y, i) => `<tr><td>${y}</td><td class="num">${fmtM(M(GAA.ps[i]))}</td><td class="num">${fmtM(M(GAA.mooe[i]))}</td><td class="num">${fmtM(M(GAA.co[i]))}</td><td class="num"><b>${fmtM(M(total(i)))}</b></td><td class="num">${pct(GAA.ps[i], total(i))}</td></tr>`).join('')}
             </tbody></table></div>
             <p class="fin-note">PS +66.7%, MOOE about 5.5 times, and CO from PhP 10.00M to a PhP 2,140.00M peak in 2024.</p>
@@ -289,24 +289,24 @@
         </div>
 
         <div class="card">
-          <h3>Budget utilization: allotment, obligation and disbursement</h3>
+          <h3>Budget Utilization: Allotment, Obligation and Disbursement</h3>
           <p class="small muted">All expense classes, PhP millions. The University obligated 97.8–100% of its allotments in FY 2020–2025, but disbursements trailed obligations, especially in 2021, 2023 and 2024.</p>
           <div class="chart-box tall"><canvas id="finUtil"></canvas></div>
-          <div class="table-wrap"><table><thead><tr><th>Fiscal year</th><th class="num">Allotment</th><th class="num">Obligation</th><th class="num">Disbursement</th><th class="num">Obligated / allotment</th><th class="num">Disbursed / obligation</th></tr></thead><tbody>
+          <div class="table-wrap"><table><thead><tr><th>Fiscal Year</th><th class="num">Allotment</th><th class="num">Obligation</th><th class="num">Disbursement</th><th class="num">Obligated / Allotment</th><th class="num">Disbursed / Obligation</th></tr></thead><tbody>
             ${UTIL.map((u, i) => `<tr><td>${yearLabels[i]}</td><td class="num">${fmtM(M(u.allot))}</td><td class="num">${fmtM(M(u.oblig))}</td><td class="num">${fmtM(M(u.disb))}</td><td class="num">${pct(u.oblig, u.allot)}</td><td class="num">${pct(u.disb, u.oblig)}</td></tr>`).join('')}
           </tbody></table></div>
         </div>
 
         <div class="card">
-          <h3>0–65% of Capital Outlay obligations were paid by year-end</h3>
+          <h3>0–65% of Capital Outlay Obligations Were Paid by Year-End</h3>
           <p class="small muted">Disbursements as a share of obligations by expense class. 2020 CO had no obligations. These are year-end snapshots; unpaid amounts may be settled the following year. 2026 is as of July.</p>
           <div class="chart-box"><canvas id="finDisb"></canvas></div>
         </div>
 
         <div class="card">
-          <h3>Outstanding balances by year</h3>
+          <h3>Outstanding Balances by Year</h3>
           <p class="small muted">PhP millions. From FY 2020 to 2025, cumulative unreleased appropriations reached ₱1.20 billion and year-end unpaid obligations ₱927.87 million; Capital Outlay accounted for about 91% and 97% of them.</p>
-          <div class="table-wrap"><table><thead><tr><th>Fiscal year</th><th class="num">Unreleased appropriation</th><th class="num">Unobligated allotment</th><th class="num">Unpaid obligation</th><th>Largest component</th></tr></thead><tbody>
+          <div class="table-wrap"><table><thead><tr><th>Fiscal Year</th><th class="num">Unreleased Appropriation</th><th class="num">Unobligated Allotment</th><th class="num">Unpaid Obligation</th><th>Largest Component</th></tr></thead><tbody>
             ${BALANCES.map(([y, unrel, adj, unob, unpaid, note]) => `<tr><td>${y}</td><td class="num">${fmtM(unrel)}${adj ? '*' : ''}</td><td class="num">${fmtM(unob)}</td><td class="num">${fmtM(unpaid)}</td><td>${esc(note)}</td></tr>`).join('')}
           </tbody></table></div>
           <p class="fin-note">* Adjusted to include Capital Outlay appropriations that were not allotted (₱10.00 million in 2020 and ₱75.00 million in 2024), which were not reflected in the unreleased appropriations reported by the University Budget Office.</p>
@@ -314,7 +314,7 @@
 
         <div class="grid g2">
           <div class="card">
-            <h3>Most significant changes, 2020–2026</h3>
+            <h3>Most Significant Changes, 2020–2026</h3>
             <ol class="fin-list">
               <li><b>Scale.</b> The GAA appropriation rose from PhP 364.78M to PhP 964.29M (+164%), reaching a peak of PhP 2.68B in 2024. MOOE grew 5.5 times and PS 66.7%.</li>
               <li><b>Composition.</b> PS fell from 89.5% to 56.5% of the budget as MOOE programs and projects expanded.</li>
@@ -323,7 +323,7 @@
             </ol>
           </div>
           <div class="card">
-            <h3>Recurring patterns</h3>
+            <h3>Recurring Patterns</h3>
             <ul class="fin-list">
               <li><b>PS</b> is released 4–6% short in most years, then obligated and paid almost in full.</li>
               <li><b>MOOE</b> is released, obligated and paid at 92–100% in every completed year.</li>
@@ -400,7 +400,7 @@
           <dt>For validation</dt><dd>${esc(f.validation)}</dd>
           ${f.action ? `<dt>Recommended action</dt><dd>${esc(f.action)}</dd>` : ''}
         </dl>
-        ${f.table ? `<div class="table-wrap"><table><thead><tr><th>Year</th><th>Class</th><th class="num">GAA (PhP M)</th><th class="num">BMO report (PhP M)</th><th class="num">Difference (PhP M)</th><th>To confirm</th></tr></thead><tbody>
+        ${f.table ? `<div class="table-wrap"><table><thead><tr><th>Year</th><th>Class</th><th class="num">GAA (PhP M)</th><th class="num">BMO Report (PhP M)</th><th class="num">Difference (PhP M)</th><th>To Confirm</th></tr></thead><tbody>
           ${RECONCILE.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td class="num">${r[2]}</td><td class="num">${r[3]}</td><td class="num">${r[4]}</td><td>${esc(r[5])}</td></tr>`).join('')}
         </tbody></table></div>` : ''}
       </div>
@@ -409,7 +409,7 @@
       <div class="stack fin-page">
         <div class="grid g2">
           <div class="card">
-            <h3>Purpose of the review</h3>
+            <h3>Purpose of the Review</h3>
             <p>MSU – General Santos' GAA appropriation grew from PhP 364.78M in FY 2020 to PhP 964.29M in FY 2026, reaching a peak of PhP 2.68B in FY 2024. The review examines trends in appropriations, allotments, obligations and disbursements across the seven GAA years to identify areas requiring further monitoring and validation. It aims to:</p>
             <ul class="fin-list">
               <li>Present annual budget trends by expense class: PS, MOOE and CO.</li>
@@ -419,7 +419,7 @@
             </ul>
           </div>
           <div class="card">
-            <h3>Definition of terms</h3>
+            <h3>Definition of Terms</h3>
             <dl class="fin-terms">
               <dt>Appropriation</dt><dd>Spending authority provided under the General Appropriations Act (GAA).</dd>
               <dt>Allotment</dt><dd>Authority released by the Department of Budget and Management (DBM) to incur obligations.</dd>
@@ -432,7 +432,7 @@
           </div>
         </div>
         <div class="card fin-callout">
-          <h3>Data notes</h3>
+          <h3>Data Notes</h3>
           <p>The review identified the following discrepancies requiring reconciliation with the University Budget Office:</p>
           <ol class="fin-list">
             <li>Differences between GAA appropriations and University Budget Office records were identified for FY 2020, 2022, 2024 and 2026 (see Finding 2.3).</li>
@@ -441,7 +441,7 @@
         </div>
         ${FINDINGS.map(group => `<section class="card fin-findings-group"><h3>${esc(group.section)}</h3>${group.items.map(block).join('')}</section>`).join('')}
         <div class="card">
-          <h3>Matters for further validation and monitoring</h3>
+          <h3>Matters for Further Validation and Monitoring</h3>
           <ol class="fin-list">
             <li>Reconciliation of identified differences between GAA appropriations and the University Budget Office's records.</li>
             <li>Verification of reported unreleased appropriations, particularly those under Capital Outlay and Personnel Services.</li>
@@ -468,7 +468,7 @@
   function annexes(el) {
     const render = () => {
       const data = LINES[annexYear], i = YEARS.indexOf(annexYear);
-      const lineTable = `<div class="table-wrap"><table class="fin-lines"><thead><tr><th>Budget category</th><th>Line item / program</th><th class="num">PS (PhP)</th><th class="num">MOOE (PhP)</th><th class="num">CO (PhP)</th><th class="num">Total (PhP)</th></tr></thead><tbody>
+      const lineTable = `<div class="table-wrap"><table class="fin-lines"><thead><tr><th>Budget Category</th><th>Line Item / Program</th><th class="num">PS (PhP)</th><th class="num">MOOE (PhP)</th><th class="num">CO (PhP)</th><th class="num">Total (PhP)</th></tr></thead><tbody>
         ${data.rows.map(([cat, item, ps, mooe, co]) => `<tr><td>${esc(cat)}</td><td>${esc(item)}</td><td class="num">${fmtPeso(ps)}</td><td class="num">${fmtPeso(mooe)}</td><td class="num">${fmtPeso(co)}</td><td class="num">${fmtPeso(ps + mooe + co)}</td></tr>`).join('')}
         <tr class="fin-total"><td colspan="2">TOTAL, MSU-General Santos (${annexYear})</td><td class="num">${fmtPeso(GAA.ps[i])}</td><td class="num">${fmtPeso(GAA.mooe[i])}</td><td class="num">${fmtPeso(GAA.co[i])}</td><td class="num">${fmtPeso(total(i))}</td></tr>
       </tbody></table></div>`;
@@ -479,21 +479,21 @@
     el.innerHTML = head('Line Items & Execution Report', 'The data behind the review: GAA line items for each fiscal year and the Budget Management Office\'s budget execution report.') + subnav('finance-annexes') + `
       <div class="stack fin-page">
         <div class="card">
-          <h3>Annex A. GAA budget summary by expense class</h3>
+          <h3>Annex A. GAA Budget Summary by Expense Class</h3>
           <p class="small muted">Philippine pesos, as appropriated in the General Appropriations Act for each fiscal year.</p>
-          <div class="table-wrap"><table><thead><tr><th>Fiscal year</th><th class="num">Personnel Services</th><th class="num">MOOE</th><th class="num">Capital Outlay</th><th class="num">Total budget</th><th class="num">Change vs. prior year (PhP)</th><th class="num">Change (%)</th></tr></thead><tbody>
+          <div class="table-wrap"><table><thead><tr><th>Fiscal Year</th><th class="num">Personnel Services</th><th class="num">MOOE</th><th class="num">Capital Outlay</th><th class="num">Total Budget</th><th class="num">Change vs. Prior Year (PhP)</th><th class="num">Change (%)</th></tr></thead><tbody>
             ${YEARS.map((y, j) => { const t = total(j), p = j ? total(j - 1) : null; return `<tr><td>${y}</td><td class="num">${fmtPeso(GAA.ps[j])}</td><td class="num">${fmtPeso(GAA.mooe[j])}</td><td class="num">${fmtPeso(GAA.co[j])}</td><td class="num"><b>${fmtPeso(t)}</b></td><td class="num">${p == null ? '—' : (t >= p ? '+' : '−') + fmtPeso(Math.abs(t - p))}</td><td class="num">${p == null ? '—' : signed((t / p - 1) * 100, 1) + '%'}</td></tr>`; }).join('')}
           </tbody></table></div>
         </div>
         <div class="card">
-          <div class="fin-card-head"><h3>Annexes B–H. GAA line items by fiscal year</h3>
+          <div class="fin-card-head"><h3>Annexes B–H. GAA Line Items by Fiscal Year</h3>
             <label class="fin-year-filter">Filter by year<select id="finYear">${lineYears.map(y => `<option value="${y}"${y === annexYear ? ' selected' : ''}>FY ${y}</option>`).join('')}</select></label></div>
           <div id="finLines"></div>
         </div>
         <div class="card">
-          <h3>Annex I. Budget execution report, FY 2020–2026 (Budget Management Office)</h3>
+          <h3>Annex I. Budget Execution Report, FY 2020–2026 (Budget Management Office)</h3>
           <p class="small muted">PhP, as recorded in the Report tab. FY 2026 is as of July 2026. Rows marked † contain recording errors noted below; the dashboard uses the corrected figures.</p>
-          <div class="table-wrap"><table class="fin-exec"><thead><tr><th>Fiscal year</th><th>Class</th><th class="num">Appropriation</th><th class="num">Allotment</th><th class="num">Obligation</th><th class="num">Disbursement</th><th class="num">Unreleased appropriation</th><th class="num">Unobligated allotment</th><th class="num">Unpaid obligation</th></tr></thead><tbody>
+          <div class="table-wrap"><table class="fin-exec"><thead><tr><th>Fiscal Year</th><th>Class</th><th class="num">Appropriation</th><th class="num">Allotment</th><th class="num">Obligation</th><th class="num">Disbursement</th><th class="num">Unreleased Appropriation</th><th class="num">Unobligated Allotment</th><th class="num">Unpaid Obligation</th></tr></thead><tbody>
             ${BMO.map(r => `<tr${r.cls === 'Total' ? ' class="fin-total"' : ''}><td>${r.year === 2026 ? '2026 (Jul)' : r.year}</td><td>${r.cls}${r.flagged ? ' †' : ''}</td>${['approp', 'allot', 'oblig', 'disb', 'unreleased', 'unobligated', 'unpaid'].map(k => `<td class="num">${fmtPeso2(r[k])}</td>`).join('')}</tr>`).join('')}
           </tbody></table></div>
           <p class="fin-note"><b>† Recording notes.</b> (1) 2020 CO: PhP 10,000,000.00 was appropriated but not allotted; the unreleased appropriation should read 10,000,000.00 (2020 total unreleased: 26,918,400.00). (2) 2024 CO: the unreleased appropriation should read 75,000,000.00 (2,140,000,000.00 − 2,065,000,000.00); 2024 total unreleased: 76,130,227.00. (3) 2026 Total: the appropriation cell shows the allotment total and the allotment cell shows the obligation total. Correct totals: appropriation 964,285,000.00; allotment 894,380,764.00. The Appropriation column may include funds beyond the GAA (see Finding 2.3).</p>

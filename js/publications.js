@@ -129,7 +129,6 @@
     scrollCleanup();
     const viewport = root.querySelector('.pub-table-scroll');
     if (!viewport) return;
-    const table = viewport.querySelector('table'), header = table.querySelector('thead');
     const frame = document.createElement('div'); frame.className = 'pub-table-frame';
     viewport.before(frame); frame.append(viewport);
     const controls = document.createElement('div'); controls.className = 'pub-scroll-controls';
@@ -154,9 +153,6 @@
       }
       spacer.style.width = `${track.clientWidth + overflow}px`;
       if (!controls.hidden) track.scrollLeft = viewport.scrollLeft;
-      const tableRect = table.getBoundingClientRect();
-      const offset = Math.max(0, Math.min(navBottom - tableRect.top, tableRect.height - header.offsetHeight));
-      header.querySelectorAll('th').forEach(th => { th.style.transform = `translateY(${offset}px)`; });
     };
     window.addEventListener('scroll', update, { ...options, passive: true });
     window.addEventListener('resize', update, options);
@@ -165,7 +161,7 @@
   }
   function drawList(root) {
     root.innerHTML = header('Scopus-Indexed Publications', 'Explore publication records and their authors and affiliations.', data.canEdit ? '<button class="btn" id="pub-add" type="button">Add record</button>' : '') + `
-      <div class="card pub-filter"><form id="pub-search-form" role="search"><label for="pub-search">Search all fields</label><div class="pub-search-row"><input id="pub-search" type="search" placeholder="Search publication records" autocomplete="off"><button class="btn" type="submit">Search</button><button id="pub-clear-search" class="btn btn-outline" type="button" hidden>Clear search</button></div></form><details class="pub-filter-details"><summary>Filter by field</summary><form id="pub-filter-form"><div class="pub-filter-grid"><label for="filter-publication_date">Date of Publication<input id="filter-publication_date" data-filter="publication_date" type="search" placeholder="Filter Date of Publication" autocomplete="off"></label><label for="filter-college">College/Domain<select id="filter-college" data-filter="college">${selectOptions(collegeChoices(), 'All colleges/domains')}</select></label><label for="filter-department">Department/Laboratory<select id="filter-department" data-filter="department" disabled>${selectOptions([], 'Select a college/domain first')}</select></label></div><div class="pub-filter-footer"><button id="pub-apply" class="btn" type="submit" disabled>Apply filters</button><button id="pub-clear" class="btn btn-outline" type="button" disabled>Clear filters</button></div></form></details><p id="pub-count" class="muted small" role="status" aria-live="polite"></p></div>
+      <div class="card pub-filter"><form id="pub-search-form" role="search"><label for="pub-search">Search all fields</label><div class="pub-search-row"><input id="pub-search" type="search" placeholder="Search publication records" autocomplete="off"><button class="btn" type="submit">Search</button><button id="pub-clear-search" class="btn btn-outline" type="button" hidden>Clear search</button></div></form><details class="pub-filter-details"><summary>Filter by Field</summary><form id="pub-filter-form"><div class="pub-filter-grid"><label for="filter-publication_date">Date of Publication<input id="filter-publication_date" data-filter="publication_date" type="search" placeholder="Filter Date of Publication" autocomplete="off"></label><label for="filter-college">College/Domain<select id="filter-college" data-filter="college">${selectOptions(collegeChoices(), 'All colleges/domains')}</select></label><label for="filter-department">Department/Laboratory<select id="filter-department" data-filter="department" disabled>${selectOptions([], 'Select a college/domain first')}</select></label></div><div class="pub-filter-footer"><button id="pub-apply" class="btn" type="submit" disabled>Apply filters</button><button id="pub-clear" class="btn btn-outline" type="button" disabled>Clear filters</button></div></form></details><p id="pub-count" class="muted small" role="status" aria-live="polite"></p></div>
       <div id="pub-list" class="pub-list"></div><dialog id="pub-dialog" class="kpi-dialog"></dialog>`;
     const list = root.querySelector('#pub-list'), count = root.querySelector('#pub-count');
     let page = 1;
@@ -263,7 +259,7 @@
     const dialog = root.querySelector('#pub-dialog');
     const authors = [...new Set(data.rows.map(r => r.author_name.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     dialog.setAttribute('aria-labelledby', 'pub-dialog-title');
-    dialog.innerHTML = `<form id="pub-multiple-form"><div class="pub-dialog-head"><h2 id="pub-dialog-title">${publication ? 'Add authors to publication' : 'Add publication'}</h2><p>Enter the publication details once, then add each author and their affiliation.</p></div><div class="pub-form-grid">${fields.slice(0, 3).map(([key, label, max]) => `<label>${esc(label)}${key === 'publication_title' ? ' *' : ''}<textarea name="${key}" maxlength="${max}" rows="${key === 'publication_date' ? 1 : 2}" ${key === 'publication_title' ? 'required' : ''} ${publication ? 'readonly' : ''}>${esc(publication?.[key] || '')}</textarea></label>`).join('')}</div><datalist id="pub-author-options">${authors.map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist><div id="pub-author-list" class="pub-author-list"></div><div class="pub-author-add"><button class="btn btn-outline" type="button" id="pub-add-author">+ Add another author</button></div><p class="pub-form-error" role="alert"></p><div class="pub-dialog-actions"><button class="btn btn-outline" type="button" id="pub-cancel">Cancel</button><button class="btn" type="submit">Save publication</button></div></form>`;
+    dialog.innerHTML = `<form id="pub-multiple-form"><div class="pub-dialog-head"><h2 id="pub-dialog-title">${publication ? 'Add Authors to Publication' : 'Add Publication'}</h2><p>Enter the publication details once, then add each author and their affiliation.</p></div><div class="pub-form-grid">${fields.slice(0, 3).map(([key, label, max]) => `<label>${esc(label)}${key === 'publication_title' ? ' *' : ''}<textarea name="${key}" maxlength="${max}" rows="${key === 'publication_date' ? 1 : 2}" ${key === 'publication_title' ? 'required' : ''} ${publication ? 'readonly' : ''}>${esc(publication?.[key] || '')}</textarea></label>`).join('')}</div><datalist id="pub-author-options">${authors.map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist><div id="pub-author-list" class="pub-author-list"></div><div class="pub-author-add"><button class="btn btn-outline" type="button" id="pub-add-author">+ Add another author</button></div><p class="pub-form-error" role="alert"></p><div class="pub-dialog-actions"><button class="btn btn-outline" type="button" id="pub-cancel">Cancel</button><button class="btn" type="submit">Save publication</button></div></form>`;
     const list = dialog.querySelector('#pub-author-list'), add = dialog.querySelector('#pub-add-author');
     function renumber() {
       const rows = [...list.querySelectorAll('[data-author-row]')];
@@ -300,12 +296,14 @@
     const dialog = root.querySelector('#pub-dialog');
     const authors = [...new Set(data.rows.map(r => r.author_name.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     dialog.setAttribute('aria-labelledby', 'pub-dialog-title');
-    dialog.innerHTML = `<form id="pub-form"><div class="pub-dialog-head"><h2 id="pub-dialog-title">${row.id ? 'Edit author record' : 'Add author record'}</h2><p>Enter one record per author. Use the same title, date and venue for coauthors.</p><p>${row.id ? 'Changes to a venue, author, school, college or department replace that exact previous value in all publication records. A previously blank value changes only this record. Title and date changes affect only this record.' : 'Start typing an author name to select a saved author.'}</p></div><div class="pub-form-grid">${fields.map(([key,label,max]) => `<label>${esc(label)}${key === 'publication_title' ? ' *' : ''}${key === 'author_name' ? `<input name="author_name" list="pub-author-options" maxlength="${max}" value="${esc(row[key] || '')}" autocomplete="off"><datalist id="pub-author-options">${authors.map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist>` : `<textarea name="${key}" maxlength="${max}" rows="${key === 'publication_title' || key === 'publication_venue' ? 2 : 1}" ${key === 'publication_title' ? 'required' : ''}>${esc(row[key] || '')}</textarea>`}</label>`).join('')}</div><p class="pub-change-preview" aria-live="polite"></p><p class="pub-form-error" role="alert"></p><div class="pub-dialog-actions"><button class="btn btn-outline" type="button" id="pub-cancel">Cancel</button><button class="btn" type="submit">Save record</button></div></form>`;
+    dialog.innerHTML = `<form id="pub-form"><div class="pub-dialog-head"><h2 id="pub-dialog-title">${row.id ? 'Edit Author Record' : 'Add Author Record'}</h2><p>Enter one record per author. Use the same title, date and venue for coauthors.</p><p>${row.id ? 'Choose whether changes to shared details apply to this record or matching publication records. Title and date always apply only to this record.' : 'Start typing an author name to select a saved author.'}</p></div><div class="pub-form-grid">${fields.map(([key,label,max]) => `<label>${esc(label)}${key === 'publication_title' ? ' *' : ''}${key === 'author_name' ? `<input name="author_name" list="pub-author-options" maxlength="${max}" value="${esc(row[key] || '')}" autocomplete="off"><datalist id="pub-author-options">${authors.map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist>` : `<textarea name="${key}" maxlength="${max}" rows="${key === 'publication_title' || key === 'publication_venue' ? 2 : 1}" ${key === 'publication_title' ? 'required' : ''}>${esc(row[key] || '')}</textarea>`}</label>`).join('')}</div>${row.id?'<fieldset class="record-scope" hidden><legend>Apply shared-detail changes to</legend><label><input type="radio" name="update_scope" value="record" checked> Only this author record</label><label><input type="radio" name="update_scope" value="matching"> This record and all matching publication records</label><p class="pub-change-preview" aria-live="polite"></p></fieldset>':''}<p class="pub-form-error" role="alert"></p><div class="pub-dialog-actions"><button class="btn btn-outline" type="button" id="pub-cancel">Cancel</button><button class="btn" type="submit">Save record</button></div></form>`;
     const sharedFields = fields.slice(2);
     if (row.id) {
       const preview = () => {
         const changes = sharedFields.filter(([key]) => row[key] && dialog.querySelector(`[name="${key}"]`).value.trim() !== row[key]);
-        dialog.querySelector('.pub-change-preview').textContent = changes.length ? 'Matching records to update: ' + changes.map(([key, label]) => `${label}: ${data.rows.filter(r => r[key] === row[key]).length}`).join('; ') + '.' : '';
+        const block=dialog.querySelector('.record-scope');
+        block.hidden=!changes.length;block.querySelector('[value="record"]').checked=true;
+        dialog.querySelector('.pub-change-preview').textContent = changes.length ? 'If all matching records are selected, exact previous values will be replaced independently in all publication records. Other matching records: ' + changes.map(([key, label]) => `${label}: ${data.rows.filter(r => Number(r.id)!==Number(row.id) && r[key] === row[key]).length}`).join('; ') + '. Counts may change before saving.' : '';
       };
       sharedFields.forEach(([key]) => dialog.querySelector(`[name="${key}"]`).addEventListener('input', preview));
     }
@@ -321,7 +319,7 @@
     dialog.querySelector('#pub-cancel').onclick = () => dialog.close();
     dialog.querySelector('form').onsubmit = async event => {
       event.preventDefault(); const form = event.currentTarget, button = form.querySelector('[type=submit]');
-      const body = Object.fromEntries(new FormData(form)); body.id = Number(row.id || 0); if (row.id) body.original_values = Object.fromEntries(sharedFields.map(([key]) => [key, row[key]])); button.disabled = true;
+      const body = Object.fromEntries(new FormData(form)); body.id = Number(row.id || 0); if (row.id) {body.original_values = Object.fromEntries(sharedFields.map(([key]) => [key, row[key]]));body.update_scope=body.update_scope||'record';} button.disabled = true;
       try { await request('save', body); data = await request('data'); dialog.close(); onSave(); }
       catch (error) { form.querySelector('.pub-form-error').textContent = error.message; button.disabled = false; }
     };
@@ -355,7 +353,7 @@
     const route = {publications: '#/publications', department: '#/publication-rankings', faculty: '#/faculty-rankings'}[page];
     const current = ++token; root.innerHTML = '<div class="card" role="status">Loading publication records…</div>';
     try { data = await request('data'); if (current !== token || !root.isConnected || location.hash.split('?')[0] !== route) return; if (page === 'faculty') drawFacultyRankings(root); else if (page === 'department') drawRankings(root); else drawList(root); }
-    catch (error) { if (current !== token || location.hash.split('?')[0] !== route) return; root.innerHTML = `${header('Publications unavailable', 'The records could not be loaded.')}<div class="card pub-empty"><p role="alert">${esc(error.message)}</p><button class="btn" id="pub-retry">Try again</button></div>`; root.querySelector('#pub-retry').onclick = () => open(root, page); }
+    catch (error) { if (current !== token || location.hash.split('?')[0] !== route) return; root.innerHTML = `${header('Publications Unavailable', 'The records could not be loaded.')}<div class="card pub-empty"><p role="alert">${esc(error.message)}</p><button class="btn" id="pub-retry">Try again</button></div>`; root.querySelector('#pub-retry').onclick = () => open(root, page); }
   }
   O.views.publications = root => open(root, 'publications');
   O.views['publication-rankings'] = root => open(root, 'department');

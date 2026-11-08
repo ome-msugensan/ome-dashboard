@@ -60,6 +60,8 @@ try {
         pub_send(200, ['ok' => true, 'added' => count($records)]);
     }
     if ($action !== 'save') pub_send(404, ['error' => 'Route not found.']);
+    $scope = $input['update_scope'] ?? 'record';
+    if (!in_array($scope, ['record', 'matching'], true)) pub_send(400, ['error' => 'Choose a valid update scope.']);
     $fields = ['publication_title' => 1000, 'publication_date' => 100, 'publication_venue' => 1000, 'author_name' => 255, 'school' => 500, 'college' => 500, 'department' => 500];
     $values = [];
     foreach ($fields as $name => $limit) {
@@ -84,11 +86,11 @@ try {
                 $db->rollBack(); pub_send(409, ['error' => 'This record changed since you opened it. Reload and review it before saving.']);
             }
         }
-        // Replace matching nonempty values independently for each shared field.
-        foreach ($sharedFields as $field => $i) {
+        // Only an explicit matching scope updates other records.
+        if ($scope === 'matching') foreach ($sharedFields as $field => $i) {
             if ($old[$field] !== '' && $values[$i] !== $old[$field]) {
-                $q = $db->prepare('UPDATE scopus_publications SET ' . $field . ' = ? WHERE BINARY ' . $field . ' = BINARY ?');
-                $q->execute([$values[$i], $old[$field]]);
+                $q = $db->prepare('UPDATE scopus_publications SET ' . $field . ' = ? WHERE BINARY ' . $field . ' = BINARY ? AND id <> ?');
+                $q->execute([$values[$i], $old[$field], $id]);
             }
         }
         $q = $db->prepare('UPDATE scopus_publications SET publication_title=?, publication_date=?, publication_venue=?, author_name=?, school=?, college=?, department=? WHERE id=?');

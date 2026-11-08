@@ -212,7 +212,7 @@
         return;
       }
       el.innerHTML = `<div class="survey"><div class="card thankyou">
-        <h2>Thank you for your feedback!</h2>
+        <h2>Thank You for Your Feedback!</h2>
         <p>Salamat sa inyong pagsagot. Your evaluation of <b>${esc(val('office'))}</b> has been recorded.</p>
         <p>Reference number <span class="ref">${ref}</span></p>
         <p class="small muted">Your response has been saved for OME reporting.</p>

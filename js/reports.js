@@ -54,7 +54,7 @@
   }
 
   function sqdTable(s) {
-    const head = ['Statement', 'SA (5)', 'A (4)', 'N (3)', 'D (2)', 'SD (1)', 'N/A', 'Responses', 'Weighted mean', 'Score %'];
+    const head = ['Statement', 'SA (5)', 'A (4)', 'N (3)', 'D (2)', 'SD (1)', 'N/A', 'Responses', 'Weighted Mean', 'Score %'];
     const body = SQD.map((q, i) => { const it = s.items[i]; return [`${q.code} – ${q.en}`, it.counts[5], it.counts[4], it.counts[3], it.counts[2], it.counts[1], it.counts[0], it.n, fmt.score(it.mean), fmt.pct(it.pct)]; });
     lastTable = [head].concat(body).concat([['Overall (SQD1–SQD10)', '', '', '', '', '', '', '', fmt.score(s.mean), fmt.pct(s.css)]]);
     return `<div class="table-wrap"><table><thead><tr>${head.map((h, i) => `<th class="${i ? 'num' : ''}">${h}</th>`).join('')}</tr></thead><tbody>
@@ -102,28 +102,28 @@
         (weighted mean ${fmt.score(s.mean)} out of 5), rated <b>${b.label}</b>. ${fmt.pct(s.satisfiedPct)} of clients said they were satisfied with the service they availed (SQD0).</p>
       <p>Strongest dimension: <b>${esc(sorted[0].q.short)}</b> (${fmt.pct(sorted[0].pct)}). Weakest dimension: <b>${esc(sorted[sorted.length - 1].q.short)}</b> (${fmt.pct(sorted[sorted.length - 1].pct)}).</p>
 
-      <h3>II. Respondent profile</h3>
-      <div class="grid g2 keep">${countTable('Client type', tally(rows, r => r.type))}${countTable('Gender', tally(rows, r => r.gender))}</div>
+      <h3>II. Respondent Profile</h3>
+      <div class="grid g2 keep">${countTable('Client Type', tally(rows, r => r.type))}${countTable('Gender', tally(rows, r => r.gender))}</div>
 
-      <h3>III. Citizen's Charter results</h3>
+      <h3>III. Citizen's Charter Results</h3>
       ${countTable('CC1 – Awareness', ccList('cc1', Store.lists.cc1))}
       <div class="grid g2 keep" style="margin-top:10px">${countTable('CC2 – Visibility', ccList('cc2', Store.lists.cc2))}${countTable('CC3 – Helpfulness', ccList('cc3', Store.lists.cc3))}</div>
 
-      <h3>IV. Service quality dimensions</h3>
+      <h3>IV. Service Quality Dimensions</h3>
       <p class="small muted">Weighted mean = Σ(f × r) ÷ N, where f is the number of clients who gave rating r (1–5) and N is the number of ratings; N/A is excluded. Score % = weighted mean ÷ 5 × 100.
         The overall score uses SQD1–SQD10; SQD0 (overall satisfaction) is reported separately. Rating scale: ${Store.settings.bands.every(b => b.min <= 5) ? Store.settings.bands.map((b, i, a) => `${b.min.toFixed(2)}–${i ? (a[i - 1].min - 0.01).toFixed(2) : '5.00'} ${b.label}`).join('; ') : Store.settings.bands.map(b => `≥ ${b.min}% ${b.label}`).join('; ')}.</p>
       ${sqdTable(s)}
 
-      <h3>V. Results by ${officeLevel ? (Store.unitKind(sel.office) === 'department' ? 'department' : 'office') : 'domain office'}</h3>
-      <table><thead><tr><th>${officeLevel ? (Store.unitKind(sel.office) === 'department' ? 'Department' : 'Office') : 'Domain office'}</th><th class="num">Responses</th><th class="num">Weighted mean</th><th class="num">Score %</th><th>Rating</th></tr></thead><tbody>
+      <h3>V. Results by ${officeLevel ? (Store.unitKind(sel.office) === 'department' ? 'Department' : 'Office') : 'Domain Office'}</h3>
+      <table><thead><tr><th>${officeLevel ? (Store.unitKind(sel.office) === 'department' ? 'Department' : 'Office') : 'Domain Office'}</th><th class="num">Responses</th><th class="num">Weighted Mean</th><th class="num">Score %</th><th>Rating</th></tr></thead><tbody>
       ${bdRows.map(r => `<tr><td>${esc(r.k)}</td><td class="num">${r.n}</td><td class="num">${fmt.score(r.mean)}</td><td class="num">${fmt.pct(r.css)}</td><td>${band(r.css).label}</td></tr>`).join('')}</tbody></table>
 
-      <h3>VI. Client comments</h3>
+      <h3>VI. Client Comments</h3>
       <p>${fmt.num(cm.length)} clients left a substantive comment. Main themes:</p>
       ${themes.length ? `<table><thead><tr><th>Theme</th><th class="num">Comments</th></tr></thead><tbody>${themes.map(t => `<tr><td>${esc(t[0])}</td><td class="num">${t[1]}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No comments.</p>'}
       ${cm.filter(c => c.negative).slice(0, 5).map(c => `<div class="quote">${esc(c.r.comment)}<div class="meta">${esc(c.r.unit || c.r.office)}</div></div>`).join('')}
 
-      <h3>VII. Findings and action plan</h3>
+      <h3>VII. Findings and Action Plan</h3>
       ${findings.length ? findings.map(f => `<div style="margin-bottom:12px"><b>${esc(f.title)}</b> <span class="small muted">${esc(f.office || 'All offices')} · ${f.period ? periodLabel(f.period) : 'All periods'}</span>
         <p style="white-space:pre-wrap;margin:4px 0">${esc(f.findings)}</p>${f.actions ? `<p style="white-space:pre-wrap;margin:4px 0"><b>Action plan:</b> ${esc(f.actions)}</p>` : ''}${f.fileName ? `<p class="small">Attachment: ${f.fileData ? `<a href="${f.fileData}" download="${esc(f.fileName)}">${esc(f.fileName)}</a>` : esc(f.fileName)}</p>` : ''}</div>`).join('')
         : '<p class="muted">No summarized findings uploaded for this office and period yet. Authorized personnel can add them under Admin → Findings.</p>'}
@@ -148,7 +148,7 @@
     });
     return `<div class="report-doc">
       ${header('Period-to-Period Comparison', `${esc(scope)} · ${periodLabel(sel.compare)} vs ${periodLabel(sel.period)}`)}
-      <h3>I. Key measures</h3>
+      <h3>I. Key Measures</h3>
       <table><thead><tr>${head.map((h, i) => `<th class="${i ? 'num' : ''}">${h}</th>`).join('')}</tr></thead><tbody>
       ${lines.map(l => `<tr><td>${esc(l[0])}</td><td class="num">${l[3] ? fmt.pct(l[1]) : fmt.num(l[1])}</td><td class="num">${l[3] ? fmt.pct(l[2]) : fmt.num(l[2])}</td><td class="num">${l[3] && l[1] != null && l[2] != null ? O.delta(l[2] - l[1]) : '–'}</td></tr>`).join('')}</tbody></table>
       ${(sa.n < 30 || sb.n < 30) ? '<p class="small muted">One of the periods has fewer than 30 responses, so changes may not be meaningful.</p>' : ''}

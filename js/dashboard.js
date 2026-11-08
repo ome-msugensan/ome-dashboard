@@ -85,13 +85,13 @@
 
     body.insertAdjacentHTML('beforeend', `
       <div class="grid g2">
-        <div class="card"><h3>Overall satisfaction trend</h3><p class="small muted">CSS score (bars: number of responses) by ${Store.settings.periodType}.</p><div class="chart-box"><canvas id="cTrend"></canvas></div></div>
-        <div class="card"><h3>Ratings by service dimension</h3><p class="small muted">Weighted mean of each statement as a percentage (mean ÷ 5 × 100).</p><div class="chart-box"><canvas id="cDims"></canvas></div></div>
+        <div class="card"><h3>Overall Satisfaction Trend</h3><p class="small muted">CSS score (bars: number of responses) by ${Store.settings.periodType}.</p><div class="chart-box"><canvas id="cTrend"></canvas></div></div>
+        <div class="card"><h3>Ratings by Service Dimension</h3><p class="small muted">Weighted mean of each statement as a percentage (mean ÷ 5 × 100).</p><div class="chart-box"><canvas id="cDims"></canvas></div></div>
       </div>
-      <div class="card"><div class="section-head"><div><h3>Satisfaction by office or service unit</h3><p class="small muted">Click a domain office to see its offices or departments. Offices with fewer than ${Store.settings.minResponses} responses are shown in grey.</p></div></div>
-        <div class="table-wrap"><table id="officeTable"><thead><tr><th>Office</th><th class="num">Responses</th><th class="num">Weighted mean</th><th style="width:22%">CSS score</th><th class="num">%</th><th>Rating</th></tr></thead><tbody></tbody></table></div>
+      <div class="card"><div class="section-head"><div><h3>Satisfaction by Office or Service Unit</h3><p class="small muted">Click a domain office to see its offices or departments. Offices with fewer than ${Store.settings.minResponses} responses are shown in grey.</p></div></div>
+        <div class="table-wrap"><table id="officeTable"><thead><tr><th>Office</th><th class="num">Responses</th><th class="num">Weighted Mean</th><th style="width:22%">CSS Score</th><th class="num">%</th><th>Rating</th></tr></thead><tbody></tbody></table></div>
       </div>
-      <div class="card"><div class="section-head"><div><h3>Comparison across reporting periods</h3><p class="small muted">Each dimension's CSS score per period.</p></div></div><div class="table-wrap" id="periodCompare"></div></div>`);
+      <div class="card"><div class="section-head"><div><h3>Comparison Across Reporting Periods</h3><p class="small muted">Each dimension's CSS score per period.</p></div></div><div class="table-wrap" id="periodCompare"></div></div>`);
 
     // Trend
     const pt = Store.settings.periodType;
@@ -196,20 +196,20 @@
 
     body.insertAdjacentHTML('beforeend', `
       <div class="grid g2">
-        <div class="card"><h3>Areas with high satisfaction</h3>
-          <h4 class="muted">Top service dimensions</h4><ul class="rank-list">${sortedDims.slice(0, 4).map(d => li(`${d.q.code} ${esc(d.q.short)}`, d.pct)).join('')}</ul>
+        <div class="card"><h3>Areas with High Satisfaction</h3>
+          <h4 class="muted">Top Service Dimensions</h4><ul class="rank-list">${sortedDims.slice(0, 4).map(d => li(`${d.q.code} ${esc(d.q.short)}`, d.pct)).join('')}</ul>
           <h4 class="muted" style="margin-top:14px">Top ${unitWord}</h4><ul class="rank-list">${offices.slice(0, 5).map(o => li(esc(o.o), o.css, o.n)).join('') || '<li class="muted">Not enough responses to rank.</li>'}</ul>
         </div>
-        <div class="card"><h3>Areas needing improvement</h3><p class="small muted">Below the ${st.target}% satisfaction target.</p>
+        <div class="card"><h3>Areas Needing Improvement</h3><p class="small muted">Below the ${st.target}% satisfaction target.</p>
           <h4 class="muted">Dimensions</h4><ul class="rank-list">${lowDims.slice(0, 4).map(d => li(`${d.q.code} ${esc(d.q.short)}`, d.pct)).join('') || '<li class="muted">All dimensions meet the target.</li>'}</ul>
           <h4 class="muted" style="margin-top:14px">${unitWord[0].toUpperCase() + unitWord.slice(1)}</h4><ul class="rank-list">${low.slice(0, 5).map(o => li(esc(o.o), o.css, o.n)).join('') || `<li class="muted">All ranked ${unitWord} meet the target.</li>`}</ul>
         </div>
       </div>
       <div class="grid g2">
-        <div class="card"><h3>Frequently identified concerns</h3><p class="small muted">Comment topics, counting only comments from clients whose average rating was below 3.5, plus the dimensions with the most Disagree / Strongly Disagree ratings.</p><div id="concerns"></div></div>
-        <div class="card"><h3>Citizen's Charter awareness</h3><div class="chart-box"><canvas id="cCC"></canvas></div></div>
+        <div class="card"><h3>Frequently Identified Concerns</h3><p class="small muted">Comment topics, counting only comments from clients whose average rating was below 3.5, plus the dimensions with the most Disagree / Strongly Disagree ratings.</p><div id="concerns"></div></div>
+        <div class="card"><h3>Citizen's Charter Awareness</h3><div class="chart-box"><canvas id="cCC"></canvas></div></div>
       </div>
-      <div class="card"><h3>Client feedback themes</h3><p class="small muted">Comments are grouped by keyword (English and Filipino). A comment can belong to more than one theme. Click a theme to read the comments.</p><div id="themes"></div><div id="quotes"></div></div>`);
+      <div class="card"><h3>Client Feedback Themes</h3><p class="small muted">Comments are grouped by keyword (English and Filipino). A comment can belong to more than one theme. Click a theme to read the comments.</p><div id="themes"></div><div id="quotes"></div></div>`);
 
     // Concerns
     const cm = commentsWithThemes(rows);
@@ -220,7 +220,7 @@
       <table><thead><tr><th>Concern</th><th class="num">Mentions</th></tr></thead><tbody>
       ${concernCounts.map(x => `<tr><td>${esc(x.t.label)}</td><td class="num">${x.n}</td></tr>`).join('') || '<tr><td colspan="2" class="muted">No negative comments in this selection.</td></tr>'}
       </tbody></table>
-      <h4 class="muted" style="margin-top:14px">Most disagreement</h4>
+      <h4 class="muted" style="margin-top:14px">Most Disagreement</h4>
       <table><tbody>${disagree.map(x => `<tr><td>${x.d.q.code} ${esc(x.d.q.short)}</td><td class="num">${fmt.num(x.n)} clients</td><td class="num">${fmt.pct(x.pct)}</td></tr>`).join('')}</tbody></table>`;
 
     // CC chart

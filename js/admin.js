@@ -18,7 +18,7 @@
     el.innerHTML = `
       <div class="section-head"><div><h2>Survey Response Management</h2><p class="muted">For authorized OME personnel only.</p></div>
         <button class="btn subtle" id="logout">Sign out</button></div>
-      <div class="subtabs">${[['import', 'Import survey results'], ['respondents', 'Respondent details'], ['validate', 'Validate response counts'], ['categories', 'Manage reporting categories'], ['findings', 'Upload summarized findings']]
+      <div class="subtabs">${[['import', 'Import Survey Results'], ['respondents', 'Respondent Details'], ['validate', 'Validate Response Counts'], ['categories', 'Manage Reporting Categories'], ['findings', 'Upload Summarized Findings']]
         .map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'active' : ''}">${l}</button>`).join('')}</div>
       <div id="pane"></div>`;
     el.querySelector('#logout').onclick = async () => {
@@ -30,19 +30,19 @@
   }
 
   function login(el) {
-    el.innerHTML = '<div class="card login"><h2>Admin sign-in required</h2><p>Sign in with an OME staff account to manage survey data.</p><a class="btn" href="#/login">Sign in</a></div>';
+    el.innerHTML = '<div class="card login"><h2>Admin Sign-In Required</h2><p>Sign in with an OME staff account to manage survey data.</p><a class="btn" href="#/login">Sign in</a></div>';
   }
 
   async function respondentsPane(pane) {
-    pane.innerHTML = '<div class="card"><h3>Respondent details</h3><p class="small muted">Loading details…</p></div>';
+    pane.innerHTML = '<div class="card"><h3>Respondent Details</h3><p class="small muted">Loading details…</p></div>';
     try {
       const { respondents } = await Store.respondentDetails();
       if (!pane.isConnected) return;
-      pane.innerHTML = `<div class="card"><h3>Respondent details</h3>
+      pane.innerHTML = `<div class="card"><h3>Respondent Details</h3>
         <p class="small muted">Only signed-in OME personnel can view these details. Historical imported responses have no saved personal details.</p>
         <p class="small">${respondents.length} site submission${respondents.length === 1 ? '' : 's'} with saved details</p>
         ${respondents.length ? `<div class="btn-row"><button class="btn subtle" id="exportRespondents">Export respondent details (CSV)</button></div>
-        <div class="table-wrap"><table><thead><tr><th>Reference</th><th>Date</th><th>Legal name</th><th>Contact</th><th>Email</th><th>Office</th><th>Unit</th><th>Service</th><th>Staff</th></tr></thead><tbody>
+        <div class="table-wrap"><table><thead><tr><th>Reference</th><th>Date</th><th>Legal Name</th><th>Contact</th><th>Email</th><th>Office</th><th>Unit</th><th>Service</th><th>Staff</th></tr></thead><tbody>
           ${respondents.map(r => `<tr><td>${esc(r.id)}</td><td>${esc(r.date)}</td><td>${esc(r.legalName)}</td><td>${esc(r.contact)}</td><td>${esc(r.email)}</td><td>${esc(r.office)}</td><td>${esc(r.unit)}</td><td>${esc(r.service)}</td><td>${esc(r.staff)}</td></tr>`).join('')}
         </tbody></table></div>` : '<p class="muted">No new site submissions yet.</p>'}</div>`;
       const exportButton = pane.querySelector('#exportRespondents');
@@ -55,7 +55,7 @@
         ]));
       };
     } catch (error) {
-      if (pane.isConnected) pane.innerHTML = `<div class="card"><h3>Respondent details</h3><p class="error-text">${esc(error.message)}</p></div>`;
+      if (pane.isConnected) pane.innerHTML = `<div class="card"><h3>Respondent Details</h3><p class="error-text">${esc(error.message)}</p></div>`;
     }
   }
 
@@ -63,13 +63,13 @@
   function importPane(pane, rerender) {
     const meta = Store.importMeta();
     pane.innerHTML = `<div class="grid g2">
-      <div class="card"><h3>Import survey results</h3>
+      <div class="card"><h3>Import Survey Results</h3>
         <p class="small">Upload the CSV from the Google Sheet (<i>File → Download → Comma-separated values</i>) or from Google Forms (<i>Responses → Download responses</i>).
         Names, contact numbers, e-mails and staff names are removed during import. Only the anonymized answers are kept.</p>
         <div class="dropzone" id="dz"><p><b>Drop the CSV file here</b> or</p><label class="btn ghost">Choose file<input type="file" accept=".csv,text/csv" id="file" hidden></label></div>
         <div id="preview" style="margin-top:14px"></div>
       </div>
-      <div class="card"><h3>Current dataset</h3>
+      <div class="card"><h3>Current Dataset</h3>
         <table><tbody>
           <tr><td>Source</td><td>${esc(meta.source)}${meta.builtIn ? ' <span class="pill neutral">built-in</span>' : ''}</td></tr>
           <tr><td>${meta.builtIn ? 'Exported' : 'Imported'}</td><td>${esc(meta.exported || meta.importedAt || '')}</td></tr>
@@ -151,7 +151,7 @@
         These responses are still counted under the domain office the client chose; the extra answer is ignored.</div>` : ''}
       ${noUnit.length ? `<p class="small muted">${noUnit.length} responses chose a domain office but no sub-office or department. They are reported as “office-level / not specified”.</p>` : ''}
       ${noCC ? `<p class="small muted">${noCC} responses have no CC1 answer.</p>` : ''}
-      <div class="card" style="margin-top:16px"><h3>Responses by office and ${pt}</h3>
+      <div class="card" style="margin-top:16px"><h3>Responses by Office and ${pt === 'year' ? 'Year' : pt === 'quarter' ? 'Quarter' : pt}</h3>
         <p class="small muted">Type the number of clients each office served in a period (from its logbook or transaction records) to compute the response rate. Leave blank if not tracked.</p>
         <div class="table-wrap"><table id="vt"><thead><tr><th>Office</th>${periods.map(p => `<th class="num">${periodLabel(p)}</th>`).join('')}<th class="num">Total</th></tr></thead><tbody>
         ${offices.map(o => {
@@ -175,20 +175,20 @@
     const s = Store.settings;
     const offices = [...new Set(Store.baseRows().concat(Store.submissions()).map(r => r.office))].sort();
     pane.innerHTML = `<div class="grid g2">
-      <div class="card"><h3>Reporting periods and targets</h3>
+      <div class="card"><h3>Reporting Periods and Targets</h3>
         <div class="field"><label for="pt">Reporting period</label><select id="pt"><option value="month">Monthly</option><option value="quarter">Quarterly</option><option value="year">Annual</option></select></div>
         <div class="field"><label for="tg">Target CSS score (%) — 80% equals a weighted mean of 4.00</label><input type="number" id="tg" min="0" max="100" value="${s.target}"></div>
         <div class="field"><label for="mr">Minimum responses before an office is ranked</label><input type="number" id="mr" min="1" value="${s.minResponses}"></div>
-        <h4 style="margin-top:16px">Rating scale</h4><p class="small muted">Lowest weighted mean (1.00–5.00) for each rating. The CSS score is the weighted mean ÷ 5 × 100, so 4.21 equals 84.2%.</p>
+        <h4 style="margin-top:16px">Rating Scale</h4><p class="small muted">Lowest weighted mean (1.00–5.00) for each rating. The CSS score is the weighted mean ÷ 5 × 100, so 4.21 equals 84.2%.</p>
         <table><tbody>${s.bands.map((b, i) => `<tr><td><input type="text" data-bl="${i}" value="${esc(b.label)}"></td><td>≥ <input type="number" data-bm="${i}" value="${b.min}" step="0.01" min="1" max="5" style="width:80px"></td></tr>`).join('')}</tbody></table>
         <div class="btn-row" style="margin-top:14px"><button class="btn" id="saveSet">Save settings</button><button class="btn subtle" id="resetSet">Restore defaults</button></div>
       </div>
-      <div class="card"><h3>Office reporting names</h3>
+      <div class="card"><h3>Office Reporting Names</h3>
         <p class="small muted">Rename an office for reports, or merge two offices by giving them the same reporting name. The original responses stay unchanged.</p>
-        <div class="table-wrap"><table><thead><tr><th>Office in survey</th><th>Report as</th></tr></thead><tbody>
+        <div class="table-wrap"><table><thead><tr><th>Office in Survey</th><th>Report As</th></tr></thead><tbody>
         ${offices.map((o, i) => `<tr><td class="small">${esc(o)}</td><td><input type="text" data-alias="${i}" value="${esc(s.aliases[o] || '')}" placeholder="(same)" style="width:100%"></td></tr>`).join('')}
         </tbody></table></div>
-        <h4 style="margin-top:16px">Service dimensions</h4>
+        <h4 style="margin-top:16px">Service Dimensions</h4>
         <table><tbody>${SQD.map(q => `<tr><td><b>${q.code}</b></td><td>${esc(q.dim)}</td><td class="small muted">${esc(q.short)}</td></tr>`).join('')}</tbody></table>
       </div></div>`;
     pane.querySelector('#pt').value = s.periodType;
@@ -216,7 +216,7 @@
     const offices = [...new Set(rows.map(r => r.office))].sort();
     const list = Store.findings();
     pane.innerHTML = `<div class="grid g2">
-      <div class="card"><h3>Upload summarized findings</h3>
+      <div class="card"><h3>Upload Summarized Findings</h3>
         <p class="small muted">Findings appear in section VII of the CSS report and the office-level summary for the matching office and period.</p>
         <form id="ff">
           <div class="field"><label class="req" for="ft">Title</label><input type="text" id="ft" style="width:100%" placeholder="e.g. Q3 CSS findings – Registrar"></div>
@@ -228,7 +228,7 @@
           <div class="error-text" id="fe"></div>
           <button class="btn" type="submit">Save findings</button>
         </form></div>
-      <div class="card"><h3>Uploaded findings</h3>
+      <div class="card"><h3>Uploaded Findings</h3>
         ${list.length ? list.map(f => `<div class="quote"><b>${esc(f.title)}</b><div class="meta">${esc(f.office || 'All offices')} · ${f.period ? periodLabel(f.period) : 'All periods'} · added ${esc(f.added)}${f.fileName ? ' · 📎 ' + esc(f.fileName) : ''}</div>
           <p class="small" style="white-space:pre-wrap;margin:6px 0">${esc(f.findings)}</p><button class="btn danger" data-del="${f.id}" style="padding:3px 10px;font-size:.8rem">Remove</button></div>`).join('') : '<p class="muted">Nothing uploaded yet.</p>'}
       </div></div>`;
