@@ -52,10 +52,10 @@
       }
     } catch (_) { /* The labelled fallback remains available. */ }
   }
-  async function open({url, type, title}) {
+  async function open({url, type, title, openUrl, downloadUrl}) {
     const dialog = document.createElement('dialog'); dialog.className = 'ar-reader'; dialog.setAttribute('aria-label', 'Reader: ' + title);
-    dialog.innerHTML = '<div class="ar-reader-layout"><header class="ar-reader-head"><strong></strong><button type="button" class="ar-reader-close" aria-label="Close reader">×</button></header><div class="ar-reader-stage"><p class="ar-reader-status" role="status">Opening document…</p><canvas class="ar-reader-pdf" hidden></canvas><div class="ar-reader-epub" hidden></div></div><footer class="ar-reader-tools"><button type="button" data-action="previous" aria-label="Previous page">‹</button><span class="ar-reader-page" aria-live="polite"></span><button type="button" data-action="next" aria-label="Next page">›</button><button type="button" data-action="smaller" aria-label="Zoom out">−</button><button type="button" data-action="larger" aria-label="Zoom in">+</button><a class="ar-reader-download" target="_blank" rel="noopener noreferrer" aria-label="Open document in a new tab">↗</a></footer></div>';
-    dialog.querySelector('strong').textContent = title; dialog.querySelector('.ar-reader-download').href = url;
+    dialog.innerHTML = '<div class="ar-reader-layout"><header class="ar-reader-head"><strong></strong><button type="button" class="ar-reader-close" aria-label="Close reader">×</button></header><div class="ar-reader-stage"><p class="ar-reader-status" role="status">Opening document…</p><canvas class="ar-reader-pdf" hidden></canvas><div class="ar-reader-epub" hidden></div></div><footer class="ar-reader-tools"><button type="button" data-action="previous" aria-label="Previous page">‹</button><span class="ar-reader-page" aria-live="polite"></span><button type="button" data-action="next" aria-label="Next page">›</button><button type="button" data-action="smaller" aria-label="Zoom out">−</button><button type="button" data-action="larger" aria-label="Zoom in">+</button><a class="ar-reader-download" target="_blank" rel="noopener noreferrer">Open in Google Drive</a><a class="ar-reader-file-download" target="_blank" rel="noopener noreferrer">Download PDF</a></footer></div>';
+    dialog.querySelector('strong').textContent = title; dialog.querySelector('.ar-reader-download').href = openUrl||url;dialog.querySelector('.ar-reader-file-download').href=downloadUrl||openUrl||url;
     document.body.append(dialog); const previousFocus = document.activeElement;
     let documentFile, book, rendition, task, pageNumber = 1, zoom = 1, generation = 0;
     dialog.addEventListener('close', () => { generation++; task?.cancel(); book?.destroy(); documentFile?.destroy(); dialog.remove(); if (previousFocus?.isConnected) previousFocus.focus({preventScroll:true}); });
@@ -92,7 +92,7 @@
       const resize = () => { if (dialog.open && documentFile) renderPdf().catch(showError); };
       window.addEventListener('resize', resize); dialog.addEventListener('close', () => window.removeEventListener('resize', resize), {once:true});
     } catch (error) { showError(error); }
-    function showError(error) { if (!dialog.open) return; status.hidden = false; status.textContent = error.message || 'The document could not be opened.'; }
+    function showError(error) { if (!dialog.open) return; status.hidden = false; status.textContent = (error.message || 'The document could not be opened.')+' Use the links below to open it in Google Drive or download it.'; }
   }
   window.OMEAnnualReader = { open, cover };
 })();

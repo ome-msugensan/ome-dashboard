@@ -1,5 +1,9 @@
 # Move PAPs licensure data into OME
 
+## Upgrading an existing OME licensure installation
+
+Export a full backup of the existing OME database, then select that same database in phpMyAdmin and import `db/licensure_audit.sql` once. It changes the three result columns to permit NULL and creates the audit table; it does not rewrite existing records or infer that previously stored zeros were missing. Review older zero-taker records against the original reports. Do not import `licensure_schema.sql` or a PAPs dump over existing records. Upload `licensure_api.php`, `index.html`, `js/licensure.js` and `css/styles.css` together. Audit history starts after the table is installed; it records successful future changes and is not a full before-and-after history. The JSON backup export is an export, not an automatic restore. Keep database backups private.
+
 OME has an independent licensure dashboard, topnotchers page, and management screens. They connect to the **OME** database through `licensure_api.php` and use the existing OME administrator sign-in. No OME page needs the PAPs website or database after migration.
 
 ## Before changing either database

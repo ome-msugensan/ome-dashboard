@@ -1,0 +1,87 @@
+/* Keyboard focus and comfortable targets are available regardless of motion settings. */
+:where(a[href], button, summary, input, select, textarea):focus-visible {
+  outline: 3px solid var(--gold, #ffab00);
+  outline-offset: 2px;
+}
+:where(.pub-expand, .kpi-dialog-close, .directory-dialog-close) {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Shared interaction motion: short, restrained, and disabled for reduced motion. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root {
+    --ome-motion-fast: 150ms;
+    --ome-motion-normal: 220ms;
+    --ome-motion-enter: cubic-bezier(.2,.7,.2,1);
+  }
+
+  /* Feedback is applied only to controls that are actually interactive. */
+  :is(.btn, .mobile-nav-toggle, .nav-dropdown-toggle, .pub-expand,
+      .ar-feature-open, .lic-close, .kpi-close, .ter-dialog-close) {
+    transition: background-color var(--ome-motion-fast) ease,
+      border-color var(--ome-motion-fast) ease,
+      color var(--ome-motion-fast) ease,
+      box-shadow var(--ome-motion-fast) ease,
+      scale var(--ome-motion-fast) var(--ome-motion-enter);
+  }
+  :is(button, input[type="button"], input[type="submit"], a.btn):active:not(:disabled):not([aria-disabled="true"]) {
+    scale: .985 .97;
+  }
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+    transition: border-color var(--ome-motion-fast) ease,
+      box-shadow var(--ome-motion-fast) ease,
+      background-color var(--ome-motion-fast) ease;
+  }
+  :is(input[type="checkbox"], input[type="radio"]):active:not(:disabled) { scale: .96; }
+  :is(input[type="checkbox"], input[type="radio"]) { transition: scale var(--ome-motion-fast) var(--ome-motion-enter); }
+
+  /* Menus enter from the control that opened them; focus remains immediate. */
+  body > .nav-menu:not([hidden]) {
+    transform-origin: top left;
+    animation: ome-menu-enter 190ms var(--ome-motion-enter) backwards;
+  }
+  body > .nav-menu:not([hidden]) > a:not([hidden]) {
+    animation: ome-menu-item-enter 150ms var(--ome-motion-enter) backwards;
+  }
+  body > .nav-menu:not([hidden]) > a:nth-of-type(2) { animation-delay: 30ms; }
+  body > .nav-menu:not([hidden]) > a:nth-of-type(3) { animation-delay: 60ms; }
+  body > .nav-menu:not([hidden]) > a:nth-of-type(4) { animation-delay: 90ms; }
+  body > .nav-menu:not([hidden]) > a:nth-of-type(5) { animation-delay: 120ms; }
+  body > .nav-menu:not([hidden]) > a:nth-of-type(n+6) { animation-delay: 150ms; }
+  .mobile-nav-panel:not([hidden]) { transform-origin: top center; animation: ome-mobile-menu-enter 190ms var(--ome-motion-enter) backwards; }
+  .mobile-nav-heading::after { transition: transform 180ms var(--ome-motion-enter); }
+
+  /* Content is not hidden while waiting to scroll into view. */
+  #view > :is(.section-head, .home-hero, .account-page, .auth-wrap) {
+    animation: ome-content-enter 260ms var(--ome-motion-enter) backwards;
+  }
+  #view > .home-explore {
+    animation: ome-content-enter 240ms var(--ome-motion-enter) backwards;
+  }
+  .home-options > .home-option { animation: ome-content-enter 260ms var(--ome-motion-enter) backwards; }
+  .home-options > .home-option:nth-child(2) { animation-delay: 30ms; }
+  .home-options > .home-option:nth-child(3) { animation-delay: 60ms; }
+  .home-options > .home-option:nth-child(n+4) { animation-delay: 90ms; }
+  .home-option { transition: background-color var(--ome-motion-fast) ease, border-color var(--ome-motion-fast) ease, box-shadow var(--ome-motion-fast) ease, transform var(--ome-motion-fast) var(--ome-motion-enter); }
+  .home-option .home-icon { transition: transform var(--ome-motion-fast) var(--ome-motion-enter); }
+  @media (hover: hover) {
+    .home-option:hover { transform: translateY(-2px); }
+    .home-option:hover .home-icon { transform: translateY(-1px); }
+  }
+
+  /* No forced motion on native sliders or direct dragging. */
+  dialog[open] { animation: ome-dialog-enter 220ms var(--ome-motion-enter) backwards; }
+  dialog[open]::backdrop { animation: ome-backdrop-enter 180ms ease-out backwards; }
+  details[open] > :is(form, .scopus-review-body) { animation: ome-disclosure-enter 180ms var(--ome-motion-enter) backwards; }
+  .toast { animation: ome-toast-enter 220ms var(--ome-motion-enter) backwards; }
+
+  @keyframes ome-menu-enter { from { opacity:0; transform:translateY(-5px) scale(.98); } to { opacity:1; transform:none; } }
+  @keyframes ome-menu-item-enter { from { opacity:0; transform:translateY(-3px); } to { opacity:1; transform:none; } }
+  @keyframes ome-mobile-menu-enter { from { opacity:0; transform:translateY(-5px); } to { opacity:1; transform:none; } }
+  @keyframes ome-content-enter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+  @keyframes ome-dialog-enter { from { opacity:0; transform:translateY(7px) scale(.985); } to { opacity:1; transform:none; } }
+  @keyframes ome-backdrop-enter { from { opacity:0; } to { opacity:1; } }
+  @keyframes ome-disclosure-enter { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
+  @keyframes ome-toast-enter { from { opacity:0; transform:translate(-50%, 6px); } to { opacity:1; transform:translate(-50%, 0); } }
+}

@@ -3,16 +3,25 @@
   const O = window.OME, esc = O.esc;
   const fields = [
     ['publication_title', 'Publication Title', 1000], ['publication_date', 'Date of Publication', 100],
-    ['publication_venue', 'Book Chapter/Journal/Conference Proceedings Published', 1000], ['author_name', 'Author', 255],
-    ['school', 'School', 500], ['college', 'College/Domain', 500], ['department', 'Department/Laboratory', 500]
+    ['publication_venue', 'Book Chapter/Journal/Conference Proceedings Published', 1000], ['volume_issue', 'Volume No. (Issue No.)', 100], ['author_name', 'Author', 255],
+    ['school', 'School', 500], ['college', 'College/Domain', 500], ['department', 'Department/Laboratory', 500], ['doi', 'DOI', 255], ['scopus_eid', 'Scopus EID', 100]
   ];
+  const pubFields = [...fields.slice(0, 4), ...fields.slice(8)];
+  const authorFields = fields.slice(4, 8);
   let data = null, token = 0;
   let scrollCleanup = () => {};
   const pageSize = 10;
   const filterFields = fields.filter(([key]) => ['publication_date', 'college', 'department'].includes(key));
   const normalized = value => String(value || '').trim().toLowerCase();
+  // Format conventional numeric volume/issue values without altering stored data
+  // or guessing at free-form values such as book chapters and supplements.
+  function formatVolumeIssue(value) {
+    const original = String(value ?? '').trim();
+    const match = original.match(/^(\d+[A-Za-z]?)\s*(?:\(\s*([^()]+?)\s*\))?$/);
+    return match ? `Vol. ${match[1]}${match[2] ? `, No. ${match[2]}` : ''}` : original;
+  }
   // Faculty sheet, Performance Summary Report, second semester 2025–2026.
-  const facultyDepartments = {
+  let facultyDepartments = {
     'College of Agriculture': ['Agricultural Business Management', 'Agricultural and Biosystems Engineering', 'Animal Science', 'Plant Science'],
     'College of Business Administration and Accountancy': ['Accountancy', 'Economics, Management and Marketing'],
     'College of Education': ['Elementary Education', 'Physical Education', 'Secondary Education'],
@@ -25,6 +34,13 @@
     'Institute of Islamic, Arabic, and International Studies': ['Islamic Studies'],
     'Office of the Vice Chancellor for Research, Extension, and Innovation': ['Histopathology Laboratory']
   };
+  function useOrganizationDirectory(directory) {
+    if (!directory || !Array.isArray(directory.colleges) || !Array.isArray(directory.departments)) return;
+    const byId = new Map(directory.colleges.map(college => [String(college.id), college.name]));
+    const choices = Object.fromEntries(directory.colleges.map(college => [college.name, []]));
+    directory.departments.forEach(department => { const college = byId.get(String(department.college_id)); if (college) choices[college].push(department.name); });
+    facultyDepartments = choices;
+  }
   const collegeAliases = {
     'coed': 'College of Education', 'cnsm': 'College of Natural Sciences and Mathematics',
     'cssh': 'College of Social Sciences and Humanities',
@@ -36,6 +52,15 @@
   function canonicalCollege(value) {
     const key = nameKey(value), alias = collegeAliases[key];
     return alias || Object.keys(facultyDepartments).find(name => nameKey(name) === key) || String(value || '').trim();
+  }
+  function publicationCollegeColor(name) {
+    const colors={
+      'college of education':'#201287', 'college of engineering':'#D45B00', 'college of agriculture':'#16642C',
+      'college of social sciences and humanities':'#B50916', 'college of natural sciences and mathematics':'#581017',
+      'college of business administration and accountancy':'#A36B00', 'college of fisheries and aquatic sciences':'#007EAF',
+      'institute of islamic arabic and international studies':'#730D19', 'college of health sciences':'#A22B88', 'college of law':'#5300A0'
+    };
+    return colors[nameKey(canonicalCollege(name))] || '#52606D';
   }
   function departmentKey(value) {
     return nameKey(value).replace(/\bdept\b/g, 'department').replace(/\binfo\b/g, 'information').replace(/\btech\b/g, 'technology').replace(/\bcomm\b/g, 'communications').replace(/^department of /, '').replace(/ department$/, '').replace(/\s+/g, ' ').trim();
@@ -70,12 +95,14 @@
   }
   async function request(action, body) {
     const response = await fetch('publications_api.php?action=' + action, { method: body === undefined ? 'GET' : 'POST', credentials: 'same-origin', cache: 'no-store', headers: body === undefined ? {} : {'Content-Type': 'application/json'}, body: body === undefined ? undefined : JSON.stringify(body) });
-    const result = await response.json().catch(() => ({}));
+    let result;
+    try { result = await response.json(); }
+    catch (_) { throw new Error(body===undefined?'The server returned an unexpected response. Please try again.':'The server did not confirm the change. Check the records before retrying.'); }
     if (!response.ok) throw new Error(result.error || 'Request failed.');
     return result;
   }
   const value = v => v ? esc(v).replace(/\n/g, '<br>') : '<span class="muted">—</span>';
-  function header(title, description, action = '') { return `<div class="section-head kpi-page-head"><div><span class="kpi-head-eyebrow">Office of Monitoring and Evaluation · Research</span><h2>${title}</h2><p class="muted">${description}</p></div><div class="kpi-head-action">${action}</div></div>`; }
+  function header(title, description, action = '') { return `<div class="section-head kpi-page-head pub-page-head"><div><span class="kpi-head-eyebrow">Office of Monitoring and Evaluation · Research</span><h2>${title}</h2><p class="muted">${description}</p></div><div class="kpi-head-action">${action}</div></div>`; }
   function isGsc(school) {
     const name = String(school || '').trim().toLowerCase().replace(/[–—]/g, '-').replace(/\s*[-]\s*/g, '-').replace(/\s+/g, ' ');
     return ['msu-gsc', 'mindanao state university-general santos'].includes(name);
@@ -123,7 +150,14 @@
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(row);
     });
-    return [...groups.values()];
+    // A publication can have several author records; the highest ID is its
+    // most recently added record. Keep the author order inside each group.
+    const newestId = group => group.reduce((latest, row) => Math.max(latest, Number(row.id) || 0), 0);
+    return [...groups.values()].sort((a, b) => {
+      const yearA = Number(publicationYear(a[0].publication_date)) || 0;
+      const yearB = Number(publicationYear(b[0].publication_date)) || 0;
+      return yearB - yearA || newestId(b) - newestId(a);
+    });
   }
   function prepareTableScroll(root) {
     scrollCleanup();
@@ -159,12 +193,21 @@
     scrollCleanup = () => controller.abort();
     update();
   }
-  function drawList(root) {
-    root.innerHTML = header('Scopus-Indexed Publications', 'Explore publication records and their authors and affiliations.', data.canEdit ? '<button class="btn" id="pub-add" type="button">Add record</button>' : '') + `
+  async function deletePublication(group, status) {
+    const title=group[0].publication_title || 'Untitled publication';
+    if (!await omeConfirm({title:'Delete publication?',message:`Permanently delete “${title}” and all ${group.length} author record(s)? This cannot be undone.`,action:'Delete publication',destructive:true})) return false;
+    const originals=group.map(row=>({id:Number(row.id),...Object.fromEntries(fields.map(([field])=>[field,String(row[field] || '')]))}));
+    await request('delete-publication',{originals,expected_status:status});
+    return true;
+  }
+  function drawList(root, manage = false) {
+    const canManage=manage && data.canEdit;
+    if(manage&&!canManage){root.innerHTML=header('Manage Publication Data','Administrator access is required.')+'<div class="card pub-empty" role="alert">You do not have permission to manage publication records.</div>';return;}
+    root.innerHTML = header(manage?'Manage Publication Data':'Scopus-Indexed Publications', manage?'Add, update, or delete publication author records.':'Explore publication records and their authors and affiliations.', canManage ? '<button class="btn" id="pub-add" type="button">Add publication</button><button class="btn" id="pub-scopus-open" type="button">Review Scopus CSV</button><a class="btn btn-outline" href="#/publications-unpublished">Unpublished publications</a><a class="btn btn-outline" href="#/publications">View publications</a>' : data.canEdit?'<a class="btn" href="#/publications-manage">Manage data</a>':'') + `
       <div class="card pub-filter"><form id="pub-search-form" role="search"><label for="pub-search">Search all fields</label><div class="pub-search-row"><input id="pub-search" type="search" placeholder="Search publication records" autocomplete="off"><button class="btn" type="submit">Search</button><button id="pub-clear-search" class="btn btn-outline" type="button" hidden>Clear search</button></div></form><details class="pub-filter-details"><summary>Filter by Field</summary><form id="pub-filter-form"><div class="pub-filter-grid"><label for="filter-publication_date">Date of Publication<input id="filter-publication_date" data-filter="publication_date" type="search" placeholder="Filter Date of Publication" autocomplete="off"></label><label for="filter-college">College/Domain<select id="filter-college" data-filter="college">${selectOptions(collegeChoices(), 'All colleges/domains')}</select></label><label for="filter-department">Department/Laboratory<select id="filter-department" data-filter="department" disabled>${selectOptions([], 'Select a college/domain first')}</select></label></div><div class="pub-filter-footer"><button id="pub-apply" class="btn" type="submit" disabled>Apply filters</button><button id="pub-clear" class="btn btn-outline" type="button" disabled>Clear filters</button></div></form></details><p id="pub-count" class="muted small" role="status" aria-live="polite"></p></div>
-      <div id="pub-list" class="pub-list"></div><dialog id="pub-dialog" class="kpi-dialog"></dialog>`;
+      ${canManage ? '<div id="pub-scopus-review"></div>' : ''}<div class="pub-export-bar"><button class="btn btn-outline" id="pub-export" type="button">Export to Excel</button></div><div id="pub-list" class="pub-list"></div><dialog id="pub-dialog" class="kpi-dialog"></dialog><dialog id="pub-export-dialog" class="pub-export-dialog" aria-labelledby="pub-export-title"></dialog>`;
     const list = root.querySelector('#pub-list'), count = root.querySelector('#pub-count');
-    let page = 1;
+    let page = 1, matchedGroups = [];
     let appliedQuery = '', appliedFilters = filterFields.map(([key]) => [key, '']);
     let rankingScope = false, rankingAffiliation = null;
     const collegeSelect = root.querySelector('#filter-college'), departmentSelect = root.querySelector('#filter-department');
@@ -176,9 +219,17 @@
     }
     const params = new URLSearchParams(location.hash.split('?')[1] || '');
     function clearRankingLink() {
-      if (new URLSearchParams(location.hash.split('?')[1] || '').get('scope') === 'gsc') {
+      if (['gsc','dashboard'].includes(new URLSearchParams(location.hash.split('?')[1] || '').get('scope'))) {
         try { history.replaceState(history.state, '', '#/publications'); } catch (_) { /* Keep filtering usable if the browser restricts history changes. */ }
       }
+    }
+    if (params.get('scope') === 'dashboard') {
+      const college = [...collegeSelect.options].find(item => normalized(item.value) === normalized(canonicalCollege(params.get('college') || '')));
+      if (college && params.get('college')) { collegeSelect.value = college.value; updateDepartments(canonicalDepartment(params.get('college'), params.get('department') || '')); }
+      root.querySelector('#filter-publication_date').value = params.get('year') || '';
+      appliedFilters = [['publication_date', normalized(params.get('year'))], ['college', normalized(collegeSelect.value)], ['department', normalized(departmentSelect.value)]];
+      rankingScope = true;
+      root.querySelector('.pub-filter-details').open = true;
     }
     if (params.get('scope') === 'gsc' && params.get('college') && params.get('department')) {
       const college = [...collegeSelect.options].find(item => normalized(item.value) === normalized(canonicalCollege(params.get('college'))));
@@ -199,7 +250,7 @@
     function updateClearButton() {
       const hasDraft = [...root.querySelectorAll('[data-filter]')].some(input => input.value.trim());
       root.querySelector('#pub-apply').disabled = !hasDraft;
-      root.querySelector('#pub-clear').disabled = !appliedFilters.some(([, term]) => term);
+      root.querySelector('#pub-clear').disabled = !rankingScope && !appliedFilters.some(([, term]) => term);
       root.querySelector('#pub-clear-search').hidden = !appliedQuery;
     }
     function filter() {
@@ -214,20 +265,53 @@
         if (rankingScope && /^\d{4}$/.test(term)) return publicationYear(r.publication_date) === term;
         return normalized(r[key]).includes(term);
       })));
+      matchedGroups = matched;
+      root.querySelector('#pub-export').disabled = !matched.length;
       let scopeNote = root.querySelector('#pub-ranking-scope');
       if (rankingScope && !scopeNote) {
         scopeNote = document.createElement('p'); scopeNote.id = 'pub-ranking-scope'; scopeNote.className = 'muted small';
-        scopeNote.textContent = `Showing MSU–General Santos records from Department Rankings: ${params.get('college')} · ${params.get('department')}.`;
+        scopeNote.textContent = params.get('scope') === 'dashboard' ? 'Showing MSU–General Santos records matching the dashboard selection.' : `Showing MSU–General Santos records from Department Rankings: ${params.get('college')} · ${params.get('department')}.`;
         count.before(scopeNote);
       } else if (!rankingScope && scopeNote) scopeNote.remove();
       page = Math.min(page, Math.max(1, Math.ceil(matched.length / pageSize)));
       const start = (page - 1) * pageSize, rows = matched.slice(start, start + pageSize);
       count.textContent = matched.length ? `Showing ${start + 1}–${start + rows.length} of ${matched.length} matching publications (${groups.length} total). Use + to show additional authors.` : `No matching publications (${groups.length} total)`;
-      list.innerHTML = rows.length ? `<p class="pub-scroll-hint">Scroll sideways to see all columns. Use + to show all authors and affiliations.</p><div class="card pub-table-scroll" role="region" aria-label="Publication records table, scroll horizontally to see all columns" tabindex="0"><table class="pub-table pub-records-table"><caption class="pub-visually-hidden">Scopus-indexed publications and their authors</caption><thead><tr>${fields.map(([,label]) => `<th scope="col">${esc(label)}</th>`).join('')}${data.canEdit ? '<th scope="col">Actions</th>' : ''}</tr></thead>${rows.map(group => { const id = Number(group[0].id), isOpen = expanded.get(id) ?? Boolean(query || filters.some(([, term]) => term)), visible = isOpen ? group : group.slice(0, 1); return `<tbody>${visible.map((r, index) => `<tr>${index === 0 ? `<th scope="rowgroup" rowspan="${visible.length}">${value(r.publication_title)}${group.length > 1 ? `<div class="pub-expand-wrap"><button type="button" class="pub-expand" data-expand="${id}" aria-expanded="${isOpen}" aria-label="${isOpen ? 'Hide additional authors' : 'Show all ' + group.length + ' authors'} for ${esc(r.publication_title)}">${isOpen ? '−' : '+'}</button><span>${group.length} authors</span></div>` : ''}${data.canEdit ? `<button type="button" class="pub-add-coauthors" data-add-authors="${id}">+ Add authors</button>` : ''}</th><td rowspan="${visible.length}">${value(r.publication_date)}</td><td rowspan="${visible.length}">${value(r.publication_venue)}</td>` : ''}${fields.slice(3).map(([key]) => `<td>${value(r[key])}</td>`).join('')}${data.canEdit ? `<td><div class="pub-actions"><button class="btn btn-outline" data-edit="${Number(r.id)}" type="button" aria-label="Edit record for ${esc(r.author_name || r.publication_title)}">Edit</button><button class="btn btn-outline" data-delete="${Number(r.id)}" type="button" aria-label="Delete record for ${esc(r.author_name || r.publication_title)}">Delete</button></div></td>` : ''}</tr>`).join('')}</tbody>`; }).join('')}</table></div>${pagination(page, matched.length)}` : '<div class="card pub-empty">No records found. Try a different search or clear the filters.</div>';
+      list.innerHTML = rows.length ? `<p class="pub-scroll-hint">Scroll sideways to see all columns. Use + to show all authors and affiliations.</p><div class="card pub-table-scroll" role="region" aria-label="Publication records table, scroll horizontally to see all columns" tabindex="0"><table class="pub-table pub-records-table"><caption class="pub-visually-hidden">Scopus-indexed publications and their authors</caption><thead><tr>${[...pubFields,...authorFields].map(([,label]) => `<th scope="col">${esc(label)}</th>`).join('')}</tr></thead>${rows.map(group => { const id = Number(group[0].id), isOpen = expanded.get(id) ?? Boolean(query || filters.some(([, term]) => term)), visible = isOpen ? group : group.slice(0, 1); return `<tbody>${visible.map((r, index) => `<tr>${index === 0 ? `<th scope="rowgroup" rowspan="${visible.length}">${value(r.publication_title)}${group.length > 1 ? `<div class="pub-expand-wrap"><button type="button" class="pub-expand" data-expand="${id}" aria-expanded="${isOpen}" aria-label="${isOpen ? 'Hide additional authors' : 'Show all ' + group.length + ' authors'} for ${esc(r.publication_title)}">${isOpen ? '−' : '+'}</button><span>${group.length} authors</span></div>` : ''}${canManage ? `<div class="pub-publication-actions"><button type="button" class="pub-edit-publication" data-edit-publication="${id}">Edit publication</button><button type="button" class="pub-add-coauthors" data-add-authors="${id}">+ Add authors</button><button type="button" class="pub-unpublish" data-unpublish="${id}">Move to unpublished</button><button type="button" class="pub-delete-publication" data-delete-publication="${id}">Delete publication</button></div>` : ''}</th><td rowspan="${visible.length}">${value(r.publication_date)}</td><td rowspan="${visible.length}">${value(r.publication_venue)}</td><td rowspan="${visible.length}">${value(formatVolumeIssue(r.volume_issue))}</td><td rowspan="${visible.length}">${value(r.doi)}</td><td rowspan="${visible.length}">${value(r.scopus_eid)}</td>` : ''}${authorFields.map(([key]) => `<td>${value(r[key])}</td>`).join('')}</tr>`).join('')}</tbody>`; }).join('')}</table></div>${pagination(page, matched.length)}` : '<div class="card pub-empty">No records found. Try a different search or clear the filters.</div>';
       prepareTableScroll(list);
       const viewport = list.querySelector('.pub-table-scroll');
       if (viewport) viewport.scrollLeft = scrollLeft;
     }
+    const exportDialog = root.querySelector('#pub-export-dialog');
+    const exportColumns = [...pubFields, ...authorFields];
+    root.querySelector('#pub-export').addEventListener('click', () => {
+      exportDialog.innerHTML = `<form method="dialog" class="pub-export-form"><div class="pub-export-head"><div><h2 id="pub-export-title">Export Publications</h2><p>Choose the columns to include in the Excel file.</p></div><button class="pub-export-close" type="button" aria-label="Close export options">×</button></div><p class="pub-export-scope">Exporting all ${matchedGroups.length} matching publications. Every author is included on a separate row.</p><fieldset><legend>Columns to export</legend><div class="pub-export-columns">${exportColumns.map(([key,label]) => `<label><input type="checkbox" name="column" value="${esc(key)}" checked> <span>${esc(label)}</span></label>`).join('')}</div></fieldset><p class="pub-export-error" role="alert" aria-live="assertive"></p><div class="pub-export-actions"><button class="btn btn-outline pub-export-cancel" type="button">Cancel</button><button class="btn pub-export-download" type="submit">Download Excel</button></div></form>`;
+      exportDialog.querySelector('.pub-export-close').onclick = () => exportDialog.close();
+      exportDialog.querySelector('.pub-export-cancel').onclick = () => exportDialog.close();
+      const form = exportDialog.querySelector('form'), download = form.querySelector('.pub-export-download'), error = form.querySelector('.pub-export-error');
+      const update = () => { download.disabled = !form.querySelector('[name="column"]:checked'); };
+      form.addEventListener('change', update);
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const selected = new Set([...form.querySelectorAll('[name="column"]:checked')].map(input => input.value));
+        const chosen = exportColumns.filter(([key]) => selected.has(key));
+        if (!chosen.length) return;
+        download.disabled = true; error.textContent = '';
+        try {
+          const load = src => new Promise((resolve, reject) => { const script = document.createElement('script'); script.src = new URL(src, document.baseURI).href; script.onload = resolve; script.onerror = () => reject(new Error('The Excel export files could not be loaded. Check the uploaded website files.')); document.head.append(script); });
+          if (!window.JSZip) await load('vendor/jszip/jszip.min.js');
+          if (!window.PublicationsExcel) await load('js/publications-excel.js?v=20261115-compact-v4');
+          const widths = {publication_title:55,publication_date:20,publication_venue:48,volume_issue:22,doi:34,scopus_eid:28,author_name:32,school:36,college:38,department:38};
+          const columns = chosen.map(([key,label]) => ({key, label, width:widths[key] || 30}));
+          const rows = matchedGroups.flatMap(group => group.map(row => chosen.map(([key]) => String(key === 'volume_issue' ? formatVolumeIssue(row[key]) : (row[key] ?? '')))));
+          const scope = [`${matchedGroups.length} matching publications`, appliedQuery ? `Search: ${appliedQuery}` : '', ...appliedFilters.filter(([,term]) => term).map(([key,term]) => `${fields.find(([field]) => field === key)?.[1] || key}: ${term}`), rankingScope ? 'MSU–General Santos selection' : ''].filter(Boolean).join(' · ');
+          const blob = await window.PublicationsExcel.create({columns, rows, scope, groupSizes:matchedGroups.map(group => group.length)});
+          const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = 'scopus-indexed-publications.xlsx'; document.body.append(link); link.click(); setTimeout(() => { link.remove(); URL.revokeObjectURL(url); }, 60000);
+          exportDialog.close();
+        } catch (cause) { error.textContent = cause.message || 'Could not create the Excel file. Please try again.'; }
+        finally { update(); }
+      });
+      exportDialog.showModal(); exportDialog.querySelector('.pub-export-close').focus();
+    });
     root.querySelectorAll('[data-filter]').forEach(input => input.addEventListener('input', updateClearButton));
     collegeSelect.addEventListener('change', () => { updateDepartments(); updateClearButton(); });
     departmentSelect.addEventListener('change', updateClearButton);
@@ -238,55 +322,94 @@
     list.addEventListener('click', event => { const button = event.target.closest('[data-page]'); if (!button || button.disabled) return; page += button.dataset.page === 'next' ? 1 : -1; filter(); });
     list.addEventListener('click', event => { const button = event.target.closest('[data-expand]'); if (!button) return; const id = Number(button.dataset.expand); expanded.set(id, button.getAttribute('aria-expanded') !== 'true'); filter(); list.querySelector(`[data-expand="${id}"]`)?.focus(); });
     filter();
-    if (data.canEdit) {
-      const saved = () => { filter(); count.textContent += ' · Record saved.'; };
+    if (canManage) {
+      async function setPublicationStatus(group, target, reason = '') {
+        await request('set-publication-status', { ids:group.map(r=>Number(r.id)), expected_status:target==='unpublished'?'active':'unpublished', status:target, reason });
+        data=await request('data'); filter(); scopus.refresh();
+        count.textContent += ' · Publication moved to unpublished.';
+      }
+      const saved = () => { filter(); count.textContent += ' · Record saved.'; scopus.refresh(); };
+      const scopus = window.OME.scopusReview.mount({ container: root.querySelector('#pub-scopus-review'), open: root.querySelector('#pub-scopus-open'), getGroups: () => [...publicationGroups(data.rows || []), ...publicationGroups(data.unpublished || [])], isRelevant: group => group.some(row => isGsc(row.school)), archive: group => setPublicationStatus(group, 'unpublished', 'Not found in Scopus CSV; verified manually.'), apply: async (action, body) => { await request(action, body); data = await request('data'); filter(); }, review: async (group, draft, afterSave) => { if (group && Number(group[0].is_unpublished)) { if (await omeConfirm({title:'Open unpublished publication?',message:'This publication is unpublished. Open Unpublished Publications to restore it.',action:'Open unpublished publications'})) location.hash='#/publications-unpublished'; return; } addPublication(root, () => { saved(); if (afterSave) afterSave(); }, group ? group[0] : null, group, draft); } });
       root.querySelector('#pub-add').addEventListener('click', () => addPublication(root, saved));
       list.addEventListener('click', async event => {
-        const addAuthorsButton = event.target.closest('[data-add-authors]'), editButton = event.target.closest('[data-edit]'), deleteButton = event.target.closest('[data-delete]');
-        if (addAuthorsButton) { const row = data.rows.find(r => Number(r.id) === Number(addAuthorsButton.dataset.addAuthors)); if (row) addPublication(root, saved, row); }
-        if (editButton) edit(root, data.rows.find(r => Number(r.id) === Number(editButton.dataset.edit)), saved);
-        if (deleteButton) {
-          const row = data.rows.find(r => Number(r.id) === Number(deleteButton.dataset.delete));
-          if (!row || !confirm(`Delete the author record for ${row.author_name || row.publication_title}? This cannot be undone.`)) return;
-          deleteButton.disabled = true;
-          try { await request('delete', {id:Number(row.id)}); data = await request('data'); filter(); }
-          catch (error) { alert(error.message); deleteButton.disabled = false; }
+        const publicationButton = event.target.closest('[data-edit-publication]'), addAuthorsButton = event.target.closest('[data-add-authors]'), deletePublicationButton = event.target.closest('[data-delete-publication]');
+        const unpublishButton = event.target.closest('[data-unpublish]');
+        if (unpublishButton) {
+          const group=publicationGroups(data.rows).find(items=>Number(items[0].id)===Number(unpublishButton.dataset.unpublish)); if(!group)return;
+          const reason=prompt('Move this publication and all of its authors to Unpublished Publications? You may enter a reason (optional):', ''); if(reason===null)return;
+          if(reason.length>500){alert('The reason must be 500 characters or fewer.');return;}
+          unpublishButton.disabled=true; try { await setPublicationStatus(group,'unpublished',reason); } catch(error) { alert(error.message); unpublishButton.disabled=false; } return;
         }
+        if (publicationButton) { const group=publicationGroups(data.rows).find(items => Number(items[0].id)===Number(publicationButton.dataset.editPublication)); if (group) addPublication(root, saved, group[0], group); }
+        if (addAuthorsButton) { const row = data.rows.find(r => Number(r.id) === Number(addAuthorsButton.dataset.addAuthors)); if (row) addPublication(root, saved, row); }
+        if (deletePublicationButton) {
+          const group=publicationGroups(data.rows).find(items=>Number(items[0].id)===Number(deletePublicationButton.dataset.deletePublication));
+          if(!group)return;
+          deletePublicationButton.disabled=true;let deleted=false;
+          try { deleted=await deletePublication(group,'active'); if(!deleted){deletePublicationButton.disabled=false;return;} }
+          catch(error) { alert(error.message);deletePublicationButton.disabled=false;return; }
+          try { data=await request('data');filter();scopus.refresh();count.textContent+=' · Publication permanently deleted.'; }
+          catch(error) { alert('The publication was deleted, but the list could not be refreshed. Reload the page.'); }
+        }
+
       });
     }
   }
-  function addPublication(root, onSave, publication = null) {
+  function addPublication(root, onSave, publication = null, editGroup = null, draft = null) {
     const dialog = root.querySelector('#pub-dialog');
     const authors = [...new Set(data.rows.map(r => r.author_name.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     dialog.setAttribute('aria-labelledby', 'pub-dialog-title');
-    dialog.innerHTML = `<form id="pub-multiple-form"><div class="pub-dialog-head"><h2 id="pub-dialog-title">${publication ? 'Add Authors to Publication' : 'Add Publication'}</h2><p>Enter the publication details once, then add each author and their affiliation.</p></div><div class="pub-form-grid">${fields.slice(0, 3).map(([key, label, max]) => `<label>${esc(label)}${key === 'publication_title' ? ' *' : ''}<textarea name="${key}" maxlength="${max}" rows="${key === 'publication_date' ? 1 : 2}" ${key === 'publication_title' ? 'required' : ''} ${publication ? 'readonly' : ''}>${esc(publication?.[key] || '')}</textarea></label>`).join('')}</div><datalist id="pub-author-options">${authors.map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist><div id="pub-author-list" class="pub-author-list"></div><div class="pub-author-add"><button class="btn btn-outline" type="button" id="pub-add-author">+ Add another author</button></div><p class="pub-form-error" role="alert"></p><div class="pub-dialog-actions"><button class="btn btn-outline" type="button" id="pub-cancel">Cancel</button><button class="btn" type="submit">Save publication</button></div></form>`;
+    dialog.innerHTML = `<form id="pub-multiple-form"><div class="pub-dialog-head"><h2 id="pub-dialog-title">${editGroup ? 'Edit Publication' : publication ? 'Add Authors to Publication' : 'Add Publication'}</h2><p>${editGroup ? 'Update the publication details and its authors together. Changes apply only to this publication.' : 'Enter the publication details once, then add each author and their affiliation.'}</p></div><div class="pub-form-grid">${pubFields.map(([key, label, max]) => `<label>${esc(label)}${key === 'publication_title' ? ' *' : ''}<textarea name="${key}" maxlength="${max}" rows="${key === 'publication_date' || key === 'volume_issue' ? 1 : 2}" ${key === 'volume_issue' ? 'placeholder="e.g. Vol. 12, No. 3"' : ''} ${key === 'publication_title' ? 'required aria-describedby="pub-title-warning"' : ''} ${publication && !editGroup ? 'readonly' : ''}>${esc(draft?.[key] ?? publication?.[key] ?? '')}</textarea>${key === 'publication_title' ? '<span id="pub-title-warning" class="pub-title-warning" role="status" aria-live="polite" hidden></span>' : ''}</label>`).join('')}</div><datalist id="pub-author-options">${authors.map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist><div id="pub-author-list" class="pub-author-list"></div><div class="pub-author-add"><button class="btn btn-outline" type="button" id="pub-add-author">+ Add another author</button></div><p class="pub-form-error" role="alert"></p><div class="pub-dialog-actions"><button class="btn btn-outline" type="button" id="pub-cancel">Cancel</button><button class="btn" type="submit">${editGroup ? 'Save changes' : 'Save publication'}</button></div></form>`;
     const list = dialog.querySelector('#pub-author-list'), add = dialog.querySelector('#pub-add-author');
+    if (editGroup && new Set(editGroup.map(row => String(row.volume_issue || '').trim())).size > 1) { const warning=dialog.querySelector('#pub-title-warning'); warning.hidden=false; warning.textContent='Author records have different volume or issue values. Review this field before saving one value for the whole publication.'; }
+    if (!publication) {
+      const title = dialog.querySelector('[name="publication_title"]'), warning = dialog.querySelector('#pub-title-warning');
+      let existing = [...data.rows, ...(data.unpublished || [])];
+      const titleKey = value => String(value || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+      function checkTitle() {
+        const key = titleKey(title.value);
+        const match = key && existing.find(row => titleKey(row.publication_title) === key);
+        warning.hidden = !match;
+        warning.textContent = match ? 'A publication with this title already exists' + (match.publication_date ? ` (date: ${match.publication_date})` : '') + '. Check the existing record before saving; you can add authors to it from Manage Publication Data.' : '';
+      }
+      title.addEventListener('input', checkTitle);
+      request('data').then(fresh => { if (title.isConnected && Array.isArray(fresh.rows)) { existing = [...fresh.rows, ...(fresh.unpublished || [])]; checkTitle(); } }).catch(() => { /* Use the records already loaded for this page. */ });
+    }
     function renumber() {
       const rows = [...list.querySelectorAll('[data-author-row]')];
       rows.forEach((section, index) => { section.querySelector('legend').textContent = `Author ${index + 1}`; section.querySelector('[data-remove-author]').hidden = rows.length === 1; section.querySelector('[data-remove-author]').setAttribute('aria-label', `Remove author ${index + 1}`); });
-      add.disabled = rows.length >= 50;
+      add.disabled = rows.length >= (editGroup ? 200 : 50);
     }
-    function addAuthor() {
-      if (list.children.length >= 50) return;
+    let authorSequence = 0;
+    function addAuthor(record = null) {
+      if (list.children.length >= (editGroup ? 200 : 50)) return;
+      const authorId = ++authorSequence;
       const section = document.createElement('fieldset'); section.dataset.authorRow = ''; section.className = 'pub-author-row';
-      section.innerHTML = `<legend>Author</legend><div class="pub-form-grid pub-author-grid">${fields.slice(3).map(([key,label,max]) => `<label>${esc(label)}${key === 'author_name' ? ' *' : ''}<input name="${key}" maxlength="${max}" ${key === 'author_name' ? 'list="pub-author-options" required autocomplete="off"' : ''}></label>`).join('')}</div><button class="btn btn-outline pub-remove-author" data-remove-author type="button">Remove author</button>`;
+      section.innerHTML = `<legend>Author</legend><div class="pub-form-grid pub-author-grid">${authorFields.map(([key,label,max]) => `<label>${esc(label)}${key === 'author_name' ? ' *' : ''}<input name="${key}" maxlength="${max}" ${key === 'author_name' ? 'list="pub-author-options" required autocomplete="off"' : key === 'college' ? `list="pub-college-${authorId}"` : key === 'department' ? `list="pub-department-${authorId}"` : ''}></label>`).join('')}</div><datalist id="pub-college-${authorId}">${collegeChoices().map(name=>`<option value="${esc(name)}"></option>`).join('')}</datalist><datalist id="pub-department-${authorId}"></datalist><button class="btn btn-outline pub-remove-author" data-remove-author type="button">Remove author</button>`;
+      section.dataset.recordId = String(record?.id || 0);
+      if (record) authorFields.forEach(([key]) => { section.querySelector(`[name="${key}"]`).value = record[key] || ''; });
       list.append(section); renumber();
+      const collegeInput=section.querySelector('[name="college"]'), departmentList=section.querySelector(`#pub-department-${authorId}`);
+      const updateSuggestions=()=>{departmentList.innerHTML=departmentChoices(collegeInput.value).map(name=>`<option value="${esc(name)}"></option>`).join('');};
+      collegeInput.addEventListener('input',updateSuggestions);updateSuggestions();
       section.querySelector('[name="author_name"]').addEventListener('change', event => {
         const matches = data.rows.filter(r => r.author_name === event.target.value.trim());
         if (!matches.length) return;
         ['school', 'college', 'department'].forEach(key => { const variants = [...new Set(matches.map(r => r[key]))]; const input = section.querySelector(`[name="${key}"]`); if (variants.length === 1 && !input.value.trim()) input.value = variants[0]; });
+        updateSuggestions();
       });
     }
-    addAuthor();
+    if (editGroup) editGroup.forEach(row => addAuthor(row)); else if (draft?.authors?.length) draft.authors.slice(0, 50).forEach(name => addAuthor({author_name:name})); else addAuthor();
     add.addEventListener('click', () => { addAuthor(); list.lastElementChild.querySelector('[name="author_name"]').focus(); });
     list.addEventListener('click', event => { const button = event.target.closest('[data-remove-author]'); if (!button || list.children.length <= 1) return; button.closest('[data-author-row]').remove(); renumber(); });
     dialog.querySelector('#pub-cancel').onclick = () => dialog.close();
     dialog.querySelector('form').onsubmit = async event => {
       event.preventDefault(); const form = event.currentTarget, button = form.querySelector('[type="submit"]');
-      const body = Object.fromEntries(fields.slice(0, 3).map(([key]) => [key, form.elements[key].value]));
-      body.authors = [...list.querySelectorAll('[data-author-row]')].map(section => Object.fromEntries(fields.slice(3).map(([key]) => [key, section.querySelector(`[name="${key}"]`).value])));
+      const body = Object.fromEntries(pubFields.map(([key]) => [key, form.elements[key].value]));
+      body.authors = [...list.querySelectorAll('[data-author-row]')].map(section => ({ ...(editGroup ? {id:Number(section.dataset.recordId || 0)} : {}), ...Object.fromEntries(authorFields.map(([key]) => [key, section.querySelector(`[name="${key}"]`).value])) }));
+      if (editGroup) { const kept=new Set(body.authors.map(author=>author.id)); const removed=editGroup.filter(row=>!kept.has(Number(row.id))); if (removed.length && !await omeConfirm({title:'Remove authors from publication?',message:`Remove ${removed.length} author record${removed.length===1?'':'s'} from this publication when you save?`,action:'Remove authors',destructive:true})) return; body.originals=editGroup.map(row=>({id:Number(row.id),...Object.fromEntries(fields.map(([key])=>[key,String(row[key] || '')]))})); }
       button.disabled = true;
-      try { await request('save-publication', body); } catch (error) { form.querySelector('.pub-form-error').textContent = error.message; button.disabled = false; return; }
+      try { await request(editGroup ? 'update-publication' : 'save-publication', body); } catch (error) { form.querySelector('.pub-form-error').textContent = error.message; button.disabled = false; return; }
       dialog.close();
       try { data = await request('data'); onSave(); } catch (error) { alert('The publication was saved, but the list could not be refreshed. Reload the page to see it.'); }
     };
@@ -296,8 +419,8 @@
     const dialog = root.querySelector('#pub-dialog');
     const authors = [...new Set(data.rows.map(r => r.author_name.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     dialog.setAttribute('aria-labelledby', 'pub-dialog-title');
-    dialog.innerHTML = `<form id="pub-form"><div class="pub-dialog-head"><h2 id="pub-dialog-title">${row.id ? 'Edit Author Record' : 'Add Author Record'}</h2><p>Enter one record per author. Use the same title, date and venue for coauthors.</p><p>${row.id ? 'Choose whether changes to shared details apply to this record or matching publication records. Title and date always apply only to this record.' : 'Start typing an author name to select a saved author.'}</p></div><div class="pub-form-grid">${fields.map(([key,label,max]) => `<label>${esc(label)}${key === 'publication_title' ? ' *' : ''}${key === 'author_name' ? `<input name="author_name" list="pub-author-options" maxlength="${max}" value="${esc(row[key] || '')}" autocomplete="off"><datalist id="pub-author-options">${authors.map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist>` : `<textarea name="${key}" maxlength="${max}" rows="${key === 'publication_title' || key === 'publication_venue' ? 2 : 1}" ${key === 'publication_title' ? 'required' : ''}>${esc(row[key] || '')}</textarea>`}</label>`).join('')}</div>${row.id?'<fieldset class="record-scope" hidden><legend>Apply shared-detail changes to</legend><label><input type="radio" name="update_scope" value="record" checked> Only this author record</label><label><input type="radio" name="update_scope" value="matching"> This record and all matching publication records</label><p class="pub-change-preview" aria-live="polite"></p></fieldset>':''}<p class="pub-form-error" role="alert"></p><div class="pub-dialog-actions"><button class="btn btn-outline" type="button" id="pub-cancel">Cancel</button><button class="btn" type="submit">Save record</button></div></form>`;
-    const sharedFields = fields.slice(2);
+    dialog.innerHTML = `<form id="pub-form"><div class="pub-dialog-head"><h2 id="pub-dialog-title">${row.id ? 'Edit Author Record' : 'Add Author Record'}</h2><p>Enter one record per author. Use the same title, date and venue for coauthors.</p><p>${row.id ? 'Choose whether changes to shared details apply to this record or matching publication records. Title and date always apply only to this record.' : 'Start typing an author name to select a saved author.'}</p></div><div class="pub-form-grid">${fields.map(([key,label,max]) => `<label>${esc(label)}${key === 'publication_title' ? ' *' : ''}${key === 'author_name' ? `<input name="author_name" list="pub-author-options" maxlength="${max}" value="${esc(row[key] || '')}" autocomplete="off"><datalist id="pub-author-options">${authors.map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist>` : `<textarea name="${key}" maxlength="${max}" rows="${key === 'publication_title' || key === 'publication_venue' ? 2 : 1}" ${key === 'volume_issue' ? 'placeholder="e.g. Vol. 12, No. 3"' : ''} ${key === 'publication_title' ? 'required' : ''}>${esc(row[key] || '')}</textarea>`}</label>`).join('')}</div>${row.id?'<fieldset class="record-scope" hidden><legend>Apply shared-detail changes to</legend><label><input type="radio" name="update_scope" value="record" checked> Only this author record</label><label><input type="radio" name="update_scope" value="matching"> This record and all matching publication records</label><p class="pub-change-preview" aria-live="polite"></p></fieldset>':''}<p class="pub-form-error" role="alert"></p><div class="pub-dialog-actions"><button class="btn btn-outline" type="button" id="pub-cancel">Cancel</button><button class="btn" type="submit">Save record</button></div></form>`;
+    const sharedFields = fields.slice(2, 8).filter(([key]) => key !== 'volume_issue');
     if (row.id) {
       const preview = () => {
         const changes = sharedFields.filter(([key]) => row[key] && dialog.querySelector(`[name="${key}"]`).value.trim() !== row[key]);
@@ -319,7 +442,7 @@
     dialog.querySelector('#pub-cancel').onclick = () => dialog.close();
     dialog.querySelector('form').onsubmit = async event => {
       event.preventDefault(); const form = event.currentTarget, button = form.querySelector('[type=submit]');
-      const body = Object.fromEntries(new FormData(form)); body.id = Number(row.id || 0); if (row.id) {body.original_values = Object.fromEntries(sharedFields.map(([key]) => [key, row[key]]));body.update_scope=body.update_scope||'record';} button.disabled = true;
+      const body = Object.fromEntries(new FormData(form)); body.id = Number(row.id || 0); if (row.id) {body.original_values = Object.fromEntries([...sharedFields, ['volume_issue']].map(([key]) => [key, row[key] || '']));body.update_scope=body.update_scope||'record';} button.disabled = true;
       try { await request('save', body); data = await request('data'); dialog.close(); onSave(); }
       catch (error) { form.querySelector('.pub-form-error').textContent = error.message; button.disabled = false; }
     };
@@ -349,13 +472,76 @@
     root.innerHTML = header('Faculty Rankings', 'Compare MSU-GSC authors by their Scopus-indexed publications.', '<a class="btn" href="#/publications">View publications</a>') + `<p class="muted small">Based on author affiliations in publication records; faculty status is not recorded separately. Ties share a rank.</p>${list.length ? `<div class="card pub-table-scroll" role="region" aria-label="Faculty rankings table, scroll horizontally to see all columns" tabindex="0"><table class="pub-table pub-faculty-table"><caption class="pub-visually-hidden">Faculty rankings by number of publications</caption><thead><tr><th scope="col">Faculty</th><th scope="col">College/Domain</th><th scope="col">Department/Laboratory</th><th scope="col">Number of Publications</th><th scope="col">Ranking</th></tr></thead><tbody>${list.map(r => `<tr><th scope="row">${esc(r.name)}</th><td>${r.colleges.size ? [...r.colleges].map(esc).join('<br>') : '—'}</td><td>${r.departments.size ? [...r.departments].map(esc).join('<br>') : '—'}</td><td>${r.titles.size}</td><td>${r.rank}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card pub-empty">No eligible MSU-GSC author records yet.</div>'}`;
     prepareTableScroll(root);
   }
+  function drawDashboard(root) {
+    const eligible=data.rows.filter(r=>isGsc(r.school)&&String(r.publication_title||'').trim());
+    const years=uniqueOptions(eligible.map(r=>publicationYear(r.publication_date)).filter(Boolean)).sort((a,b)=>Number(b)-Number(a));
+    const colleges=uniqueOptions(eligible.map(r=>canonicalCollege(r.college)).filter(Boolean));
+    let applied={year:'',college:'',department:''},facultySearch='',facultySort='count',facultyPage=1;
+    root.innerHTML=header('Publications Summary Dashboard','Explore MSU–General Santos publication activity by year, college, department, and author.','<a class="btn" href="#/publications">View publications</a>')+`
+      <form class="card pub-dashboard-filter" id="pub-dashboard-filter"><label>Publication year<select name="year"><option value="">All years</option>${years.map(y=>`<option value="${esc(y)}">${esc(y)}</option>`).join('')}</select></label><label>College / Domain<select name="college">${selectOptions(colleges,'All colleges / domains')}</select></label><label>Department / Laboratory<select name="department" disabled>${selectOptions([],'Select a college / domain first')}</select></label><div class="pub-dashboard-filter-actions"><button class="btn" type="submit">Apply filters</button><button class="btn btn-outline" id="pub-dashboard-clear" type="button">Clear filters</button></div></form>
+      <p class="pub-dashboard-context" id="pub-dashboard-context" role="status" aria-live="polite"></p><div id="pub-dashboard-content"></div>`;
+    const form=root.querySelector('#pub-dashboard-filter'),college=form.elements.college,department=form.elements.department,content=root.querySelector('#pub-dashboard-content');
+    const updateDepartments=()=>{const names=uniqueOptions(eligible.filter(r=>normalized(canonicalCollege(r.college))===normalized(college.value)).map(r=>canonicalDepartment(r.college,r.department)));department.innerHTML=selectOptions(names,college.value?'All departments / laboratories':'Select a college / domain first');department.disabled=!college.value;};
+    college.addEventListener('change',updateDepartments);
+    form.addEventListener('submit',event=>{event.preventDefault();applied={year:form.elements.year.value,college:college.value,department:department.value};facultyPage=1;render();});
+    root.querySelector('#pub-dashboard-clear').onclick=()=>{form.reset();updateDepartments();applied={year:'',college:'',department:''};facultySearch='';facultySort='count';facultyPage=1;render();};
+    function render(){
+      const rows=eligible.filter(r=>(!applied.year||publicationYear(r.publication_date)===applied.year)&&(!applied.college||normalized(canonicalCollege(r.college))===normalized(applied.college))&&(!applied.department||normalized(canonicalDepartment(r.college,r.department))===normalized(applied.department)));
+      const distinct=new Set(rows.map(publicationKey)),authors=facultyRankings(rows),departmentList=rankings(rows),collegeMap=new Map();
+      rows.forEach(r=>{const name=canonicalCollege(r.college);if(!name)return;const key=normalized(name);if(!collegeMap.has(key))collegeMap.set(key,{name,titles:new Set()});collegeMap.get(key).titles.add(publicationKey(r));});
+      const collegeList=[...collegeMap.values()].sort((a,b)=>b.titles.size-a.titles.size||a.name.localeCompare(b.name));
+      const departmentMap=new Map();rows.forEach(r=>{const name=canonicalDepartment(r.college,r.department);if(!name)return;const key=normalized(name);if(!departmentMap.has(key))departmentMap.set(key,{label:name,titles:new Set()});departmentMap.get(key).titles.add(publicationKey(r));});
+      const chartLevel=applied.department?'author':applied.college?'department':'college';
+      const chartGroups=chartLevel==='college'?collegeList.map(c=>({label:c.name,count:c.titles.size})):chartLevel==='department'?[...departmentMap.values()].map(d=>({label:d.label,count:d.titles.size})).sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label)):authors.map(a=>({label:a.name,count:a.titles.size}));
+      const chartMax=Math.max(1,...chartGroups.map(item=>item.count));
+      const chartLabel=chartLevel==='college'?'College / Domain':chartLevel==='department'?'Department / Laboratory':'Author';
+      const breadcrumb=`<nav class="pub-chart-breadcrumb" aria-label="Publication chart breakdown" tabindex="-1"><button type="button" data-chart-back="college" ${chartLevel==='college'?'aria-current="page" disabled':''}>All colleges / domains</button>${applied.college?`<span aria-hidden="true">›</span><button type="button" data-chart-back="department" ${chartLevel==='department'?'aria-current="page" disabled':''}>${esc(applied.college)}</button>`:''}${applied.department?`<span aria-hidden="true">›</span><span aria-current="page">${esc(applied.department)}</span>`:''}</nav>`;
+      const yearChart=chartGroups.length?`${breadcrumb}<div class="pub-comparison-heading"><span>${chartLabel}</span><span>Distinct publications</span></div><ul class="pub-comparison-chart" aria-label="Publications by ${chartLabel.toLowerCase()}">${chartGroups.map((item,index)=>`<li data-legend-index="${index}" ${index>=6?'hidden':''}><div class="pub-comparison-row"><span class="pub-comparison-name">${esc(item.label)}</span><span class="pub-comparison-track" aria-hidden="true"><span style="width:${item.count/chartMax*100}%;background:${publicationCollegeColor(chartLevel==='college'?item.label:applied.college)}"></span></span><strong>${item.count}</strong></div></li>`).join('')}</ul>${chartGroups.length>6?`<button class="pub-legend-more" type="button" aria-expanded="false">Show all ${chartGroups.length}</button>`:''}<p class="pub-chart-method">Bars start at zero. A publication can be counted in more than one group; records without a ${chartLevel==='college'?'college / domain':chartLevel==='department'?'department / laboratory':'author'} are not included in this breakdown.</p>`:`${breadcrumb}<p class="muted">No ${chartLabel.toLowerCase()} data matches these filters.</p>`;
+      const recordsLink='#/publications?'+new URLSearchParams({scope:'dashboard',year:applied.year,college:applied.college,department:applied.department}).toString();
+      root.querySelector('#pub-dashboard-context').textContent=[applied.year||'All years',applied.college||'All colleges / domains',applied.department||'All departments / laboratories'].join(' · ');
+      const faculty=authors.filter(a=>a.name.toLocaleLowerCase().includes(facultySearch.toLocaleLowerCase())).sort((a,b)=>facultySort==='name'?a.name.localeCompare(b.name):b.titles.size-a.titles.size||a.name.localeCompare(b.name));
+      const pages=Math.max(1,Math.ceil(faculty.length/10));facultyPage=Math.min(facultyPage,pages);const offset=(facultyPage-1)*10,visible=faculty.slice(offset,offset+10);
+      content.innerHTML=`<div class="pub-dashboard-stats" aria-label="Publication summary"><div><span>Distinct Publications</span><strong>${distinct.size}</strong></div><div><span>Contributing Authors</span><strong>${authors.length}</strong></div><div><span>Colleges / Domains</span><strong>${collegeList.length}</strong></div><div><span>Departments / Laboratories</span><strong>${departmentList.length}</strong></div></div>
+        <p class="pub-dashboard-note">Counts use matching MSU–General Santos author records. A publication is counted once per title, date and venue, and may count for more than one department. Records without one identifiable year are included only in All years totals. Author names do not independently confirm faculty status.</p>
+        <section class="card pub-dashboard-panel"><div class="pub-dashboard-heading"><div><h3>Publications by ${chartLabel}</h3><p>${chartLevel==='author'?'Distinct publications per author.':chartLevel==='department'?'Distinct publications per department / laboratory.':'Distinct publications per college / domain.'}</p></div><a href="${esc(recordsLink)}">View matching publication records →</a></div>${yearChart}</section>
+        <section class="card pub-dashboard-panel"><div class="pub-dashboard-heading"><div><h3>Department / Laboratory Performance</h3><p>Top ${Math.min(10,departmentList.length)} departments by distinct publications</p></div><a href="#/publication-rankings">View department rankings →</a></div>${departmentList.length?`<div class="pub-dashboard-table-wrap pub-dashboard-departments table-wrap" role="region" aria-label="Department publication performance" tabindex="0"><table><thead><tr><th scope="col">College / Domain</th><th scope="col">Department / Laboratory</th><th scope="col">Publications</th><th scope="col">Rank</th></tr></thead><tbody>${departmentList.slice(0,10).map(d=>`<tr><td>${esc(d.college)}</td><th scope="row"><a href="${esc(rankingLink(d,applied.year))}">${esc(d.department)}</a></th><td>${d.titles.size}</td><td>${d.rank}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No eligible department records match these filters.</p>'}</section>
+        <section class="card pub-dashboard-panel"><div class="pub-dashboard-heading"><div><h3>Faculty / Author Performance</h3><p>Based on author names and recorded MSU–General Santos affiliations.</p></div><a href="#/faculty-rankings">View faculty rankings →</a></div><form class="pub-dashboard-faculty-controls" id="pub-dashboard-faculty-form" role="search"><label>Search authors<input name="author" type="search" value="${esc(facultySearch)}" placeholder="Author name"></label><label>Sort by<select name="sort"><option value="count" ${facultySort==='count'?'selected':''}>Most publications</option><option value="name" ${facultySort==='name'?'selected':''}>Author name</option></select></label><button class="btn" type="submit">Apply</button></form><p class="muted small" role="status">Showing ${faculty.length?offset+1:0}–${Math.min(offset+10,faculty.length)} of ${faculty.length} matching authors</p>${faculty.length?`<div class="pub-dashboard-table-wrap pub-dashboard-authors table-wrap" role="region" aria-label="Faculty publication performance" tabindex="0"><table><thead><tr><th scope="col">Author</th><th scope="col">College / Domain</th><th scope="col">Department / Laboratory</th><th scope="col">Publications</th></tr></thead><tbody>${visible.map(a=>`<tr><th scope="row">${esc(a.name)}</th><td>${a.colleges.size?[...a.colleges].map(esc).join('<br>'):'—'}</td><td>${a.departments.size?[...a.departments].map(esc).join('<br>'):'—'}</td><td>${a.titles.size}</td></tr>`).join('')}</tbody></table></div><nav class="pub-pagination" aria-label="Author results pages"><button class="btn btn-outline" type="button" data-dashboard-page="prev" aria-label="Previous page" ${facultyPage===1?'disabled':''}>&lt;</button><span>Page ${facultyPage} of ${pages}</span><button class="btn btn-outline" type="button" data-dashboard-page="next" aria-label="Next page" ${facultyPage===pages?'disabled':''}>&gt;</button></nav>`:'<p class="muted">No authors match the search.</p>'}</section>`;
+      content.querySelector('#pub-dashboard-faculty-form').onsubmit=e=>{e.preventDefault();facultySearch=e.currentTarget.elements.author.value.trim();facultySort=e.currentTarget.elements.sort.value;facultyPage=1;render();content.querySelector('[name=author]')?.focus({preventScroll:true});};
+      content.querySelectorAll('[data-chart-back]').forEach(button=>button.onclick=()=>{form.elements.year.value=applied.year;if(button.dataset.chartBack==='college'){college.value='';updateDepartments();applied.college='';applied.department='';}else{college.value=applied.college;updateDepartments();applied.department='';}facultyPage=1;facultySearch='';render();});
+      const more=content.querySelector('.pub-legend-more');if(more)more.onclick=()=>{const expanded=more.getAttribute('aria-expanded')!=='true';content.querySelectorAll('[data-legend-index]').forEach((item,index)=>{if(index>=6)item.hidden=!expanded;});more.setAttribute('aria-expanded',String(expanded));more.textContent=expanded?'Show less':`Show all ${chartGroups.length}`;};
+      content.querySelectorAll('[data-dashboard-page]').forEach(button=>button.onclick=()=>{facultyPage+=button.dataset.dashboardPage==='next'?1:-1;render();content.querySelector('#pub-dashboard-faculty-form')?.scrollIntoView({block:'nearest'});});
+    }
+    render();
+  }
+  function drawUnpublished(root) {
+    if (!data.canEdit) { root.innerHTML=header('Unpublished Publications','Administrator access is required.')+'<div class="card pub-empty" role="alert">You do not have permission to manage unpublished publications.</div>'; return; }
+    root.innerHTML=header('Unpublished Publications','Review and restore publications previously moved from the active list.','<a class="btn" href="#/publications-manage">Manage data</a>') + '<section class="card pub-unpublished"><p class="muted">These publications are excluded from active lists and rankings. Check the source before restoring them.</p><form id="pub-archive-search" role="search" class="pub-search-row"><label class="pub-archive-search-label">Search unpublished publications<input type="search" name="query" placeholder="Search title, author, DOI or EID"></label><button class="btn" type="submit">Search</button><button class="btn btn-outline" type="button" id="pub-archive-clear">Clear</button></form><p id="pub-archive-count" class="muted small" role="status"></p><div id="pub-unpublished-list"></div></section>';
+    const holder=root.querySelector('#pub-unpublished-list'), search=root.querySelector('#pub-archive-search'), count=root.querySelector('#pub-archive-count'); let query='';
+    const groups=()=>publicationGroups(data.unpublished || []);
+    function render() {
+      const all=groups(), matches=all.filter(group=>!query || group.some(row=>fields.some(([key])=>normalized(row[key]).includes(query)) || normalized(row.unpublished_reason).includes(query)));
+      count.textContent=`Showing ${matches.length} of ${all.length} unpublished publications.`;
+      holder.innerHTML=matches.length ? matches.map(group=>{const r=group[0];return `<article class="pub-unpublished-item"><div><strong>${esc(r.publication_title)}</strong><p>${esc(r.publication_date || 'Date unavailable')} · ${esc(r.publication_venue || 'Source unavailable')}</p><p>${r.doi?'DOI: '+esc(r.doi):'DOI unavailable'} · ${r.scopus_eid?'EID: '+esc(r.scopus_eid):'EID unavailable'}</p>${r.unpublished_reason?`<p>Reason: ${esc(r.unpublished_reason)}</p>`:''}<details><summary>View authors and affiliations (${group.length})</summary><ul>${group.map(a=>`<li>${esc(a.author_name || 'Unknown author')} — ${esc([a.school,a.college,a.department].filter(Boolean).join(' · ') || 'Affiliation not provided')}</li>`).join('')}</ul></details></div><div class="pub-archive-actions"><button class="btn btn-outline" type="button" data-restore="${Number(r.id)}">Restore publication</button><button class="btn btn-outline pub-archive-delete" type="button" data-delete-archived="${Number(r.id)}">Delete permanently</button></div></article>`;}).join(''):'<p class="muted">No unpublished publications found.</p>';
+    }
+    search.addEventListener('submit',event=>{event.preventDefault();query=normalized(search.elements.query.value);render();});
+    root.querySelector('#pub-archive-clear').addEventListener('click',()=>{search.elements.query.value='';query='';render();});
+    holder.addEventListener('click',async event=>{
+      const remove=event.target.closest('[data-delete-archived]'), restore=event.target.closest('[data-restore]');
+      if(remove){const group=groups().find(g=>Number(g[0].id)===Number(remove.dataset.deleteArchived));if(!group)return;remove.disabled=true;try{if(!await deletePublication(group,'unpublished')){remove.disabled=false;return;}}catch(error){alert(error.message);remove.disabled=false;return;}try{data=await request('data');render();count.textContent+=' · Publication permanently deleted.';}catch(error){alert('The publication was deleted, but the list could not be refreshed. Reload the page.');}return;}
+      if(!restore)return;const group=groups().find(g=>Number(g[0].id)===Number(restore.dataset.restore));if(!group||!await omeConfirm({title:'Restore publication?',message:'Restore this publication and all of its authors to the active publication lists and rankings?',action:'Restore publication'}))return;restore.disabled=true;try{await request('set-publication-status',{ids:group.map(r=>Number(r.id)),expected_status:'unpublished',status:'active',reason:''});data=await request('data');render();count.textContent+=' · Publication restored.';}catch(error){alert(error.message);restore.disabled=false;}
+    });
+    render();
+  }
   async function open(root, page) {
-    const route = {publications: '#/publications', department: '#/publication-rankings', faculty: '#/faculty-rankings'}[page];
+    const route = {dashboard:'#/publications-dashboard', publications: '#/publications', manage:'#/publications-manage', unpublished:'#/publications-unpublished', department: '#/publication-rankings', faculty: '#/faculty-rankings'}[page];
     const current = ++token; root.innerHTML = '<div class="card" role="status">Loading publication records…</div>';
-    try { data = await request('data'); if (current !== token || !root.isConnected || location.hash.split('?')[0] !== route) return; if (page === 'faculty') drawFacultyRankings(root); else if (page === 'department') drawRankings(root); else drawList(root); }
+    try { data = await request('data'); if (current !== token || !root.isConnected || location.hash.split('?')[0] !== route) return; useOrganizationDirectory(data.directory); if(page==='dashboard')drawDashboard(root);else if(page==='unpublished')drawUnpublished(root);else if (page === 'faculty') drawFacultyRankings(root); else if (page === 'department') drawRankings(root); else drawList(root,page==='manage'); }
     catch (error) { if (current !== token || location.hash.split('?')[0] !== route) return; root.innerHTML = `${header('Publications Unavailable', 'The records could not be loaded.')}<div class="card pub-empty"><p role="alert">${esc(error.message)}</p><button class="btn" id="pub-retry">Try again</button></div>`; root.querySelector('#pub-retry').onclick = () => open(root, page); }
   }
   O.views.publications = root => open(root, 'publications');
+  O.views['publications-dashboard'] = root => open(root, 'dashboard');
+  O.views['publications-manage'] = root => open(root, 'manage');
+  O.views['publications-unpublished'] = root => open(root, 'unpublished');
   O.views['publication-rankings'] = root => open(root, 'department');
   O.views['faculty-rankings'] = root => open(root, 'faculty');
 })();

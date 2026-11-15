@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS ome_users (
   full_name varchar(150) NOT NULL,
   email varchar(254) NOT NULL,
   password_hash varchar(255) NOT NULL,
-  role enum('admin','user') NOT NULL,
+  role enum('admin','user','viewer') NOT NULL,
   category enum('ome_staff','faculty','staff','student') NOT NULL,
   active tinyint(1) NOT NULL DEFAULT 1,
   created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,

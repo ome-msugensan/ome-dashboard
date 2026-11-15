@@ -14,3 +14,4 @@
 .ar-reader-epub { background: #fff; color: #222; width: min(100%, 900px); height: 100%; box-shadow: 0 3px 16px #0008; }
 .ar-reader-tools { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 7px 12px; background: #201820; }
 .ar-reader-page { min-width: 82px; text-align: center; font-size: .85rem; }
+.ar-reader-tools a { padding:0 10px; font:600 .85rem/1.2 sans-serif; text-decoration:underline; }

@@ -7,7 +7,12 @@
 .ter-feedback:empty { display:none; }
 .ter-feedback { color:var(--good); }
 .ter-filters { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) auto; gap:14px; align-items:end; margin-top:22px; }
-.ter-filters--no-search { grid-template-columns:repeat(3,minmax(0,1fr)) auto; }
+.ter-filters--no-search { grid-template-columns:repeat(3,minmax(0,1fr)) auto auto; }
+.ter-filters { grid-template-columns:repeat(4,minmax(0,1fr)) auto auto; }
+.ome-filter-context { margin:12px 0 0; color:var(--muted); font-size:.86rem; overflow-wrap:anywhere; }
+.ter-chart-filter { padding:2px; border:0; background:transparent; color:var(--brand-dark); font:inherit; text-align:left; text-decoration:underline; text-decoration-color:var(--brand-line); text-underline-offset:3px; cursor:pointer; }
+.ter-chart-filter:hover { text-decoration-color:currentColor; }
+.ter-chart-filter:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
 .ter-filters label, .ter-dialog label { display:grid; gap:6px; min-width:0; color:var(--brand-dark); font-weight:600; }
 .ter-filters input, .ter-filters select, .ter-dialog input, .ter-dialog select { width:100%; min-width:0; min-height:44px; border:1px solid #cfc8d2; border-radius:7px; padding:9px 10px; background:#fff; color:var(--ink); font:inherit; }
 .ter-filters :is(input,select,button):focus-visible, .ter-dialog :is(input,select,button):focus-visible, .ter-record-card button:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
@@ -243,10 +248,14 @@
 .ter-comparison-table tbody td { text-align:center; font-variant-numeric:tabular-nums; }
 @media (max-width:600px) { .ter-comparison-table .ter-comparison-name-col { width:190px; } }
 @media (prefers-reduced-motion: no-preference) {
-  .ter-dot, .ter-trend-matrix svg polyline, .ter-trend-matrix svg circle, .ter-heatmap tbody { animation:ter-chart-reveal .65s ease-out both; }
-  .ter-bar-fill { transform-origin:center bottom; animation:ter-bar-reveal .65s ease-out both; }
+  .ter-dot-chart.ome-chart-in-view .ter-dot { animation:ter-dot-enter .85s ease-out both; }
+  .ter-trend-matrix svg.ome-chart-in-view polyline { stroke-dasharray:1; animation:ter-line-enter .85s ease-out both; }
+  .ter-trend-matrix svg.ome-chart-in-view circle, .ter-heatmap.ome-chart-in-view tbody { animation:ter-chart-reveal .65s ease-out both; }
+  .ter-bar-chart.ome-chart-in-view .ter-bar-fill { transform-origin:center bottom; animation:ter-bar-reveal .65s ease-out both; }
 }
 @keyframes ter-chart-reveal { from { opacity:0; } to { opacity:1; } }
+@keyframes ter-dot-enter { from { left:0; opacity:0; } to { opacity:1; } }
+@keyframes ter-line-enter { from { stroke-dashoffset:1; } to { stroke-dashoffset:0; } }
 @keyframes ter-bar-reveal { from { transform:translateX(-50%) scaleY(0); opacity:0; } to { transform:translateX(-50%) scaleY(1); opacity:1; } }
 .ter-import-review-tools {
   margin: 1rem 0;

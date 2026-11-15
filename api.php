@@ -91,6 +91,7 @@ function response_for_browser(array $row): array {
     ];
 }
 require_once __DIR__ . '/private/auth.php';
+require_once __DIR__ . '/private/organization_directory.php';
 function is_admin(PDO $db): bool { return (ome_current_user($db)['role'] ?? null) === 'admin'; }
 function require_admin(PDO $db): void { if (!is_admin($db)) reject(401, 'Please sign in as an administrator'); }
 function require_user(PDO $db): array {
@@ -154,6 +155,17 @@ try {
     $metadata = json_decode(file_get_contents(__DIR__ . '/private/form.json'), true, 512, JSON_THROW_ON_ERROR);
     $form = $metadata['form'];
     $lists = $metadata['lists'];
+    $directory=ome_organization_directory($db);
+    foreach ($form['structure'] as &$structure) {
+        $originalOffice=$structure['office'];
+        [$structure['office']]=ome_organization_names($directory,$originalOffice);
+        if (($structure['label'] ?? '') === $originalOffice) $structure['label']=$structure['office'];
+        foreach ($structure['units'] as &$unit) [, $unit]=ome_organization_names($directory,$originalOffice,$unit);
+        unset($unit);
+        $structure['units']=array_values(array_unique($structure['units']));
+    }
+    unset($structure);
+    if (isset($lists['offices'])) $lists['offices']=array_values(array_unique(array_map(static fn($office)=>ome_organization_names($directory,$office)[0],$lists['offices'])));
     $action = $_GET['action'] ?? '';
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
@@ -167,15 +179,16 @@ try {
         $base = []; $submissions = [];
         foreach ($db->query('SELECT * FROM responses ORDER BY response_date, id') as $row) {
             $value = response_for_browser($row);
+            [$value['office'],$value['unit']]=ome_organization_names($directory,$value['office'],$value['unit']);
             if ($row['source'] === 'web') $submissions[] = $value; else $base[] = $value;
         }
         $saved = $db->query('SELECT settings_json, import_meta_json FROM site_settings WHERE singleton = 1')->fetch();
         $served = [];
-        foreach ($db->query('SELECT office, period, clients FROM clients_served') as $row) $served[$row['office'] . '||' . $row['period']] = (int) $row['clients'];
+        foreach ($db->query('SELECT office, period, clients FROM clients_served') as $row) { [$office]=ome_organization_names($directory,$row['office']); $key=$office.'||'.$row['period']; $served[$key]=($served[$key] ?? 0)+(int)$row['clients']; }
         $findings = [];
         foreach ($db->query('SELECT id,title,office,period,findings,actions,file_name,file_data,DATE_FORMAT(added, \'%Y-%m-%d\') AS added FROM findings ORDER BY added DESC') as $row) {
             $findings[] = [
-                'id' => $row['id'], 'title' => $row['title'], 'office' => $row['office'], 'period' => $row['period'],
+                'id' => $row['id'], 'title' => $row['title'], 'office' => ome_organization_names($directory,$row['office'])[0], 'period' => $row['period'],
                 'findings' => $row['findings'], 'actions' => $row['actions'], 'fileName' => $row['file_name'],
                 'fileData' => $row['file_data'], 'added' => $row['added']
             ];
@@ -283,8 +296,12 @@ try {
         $password = $input['password'] ?? null;
         $role = $input['role'] ?? null;
         $category = $input['category'] ?? null;
-        if ($fullName === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || !valid_password($password)) reject(400, 'Enter a name, valid email, and password of at least 12 characters');
-        if (!in_array($role, ['admin','user'], true) || !in_array($category, ['ome_staff','faculty','staff','student'], true) || (($role === 'admin') !== ($category === 'ome_staff'))) reject(400, 'Admin accounts must be OME staff; user accounts must be faculty, staff, or student');
+        if ($fullName === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || !is_string($password) || strlen($password) < 5 || strlen($password) > 128) reject(400, 'Enter a name, valid email, and temporary password of 5 to 128 characters');
+        if (!in_array($role, ['admin','user','viewer'], true) || !in_array($category, ['ome_staff','faculty','staff','student'], true) || (($role === 'admin') !== ($category === 'ome_staff'))) reject(400, 'Admin accounts must be OME staff; other accounts must be faculty, staff, or student');
+        if ($role === 'viewer') {
+            $roleColumn = $db->query("SHOW COLUMNS FROM ome_users LIKE 'role'")->fetch();
+            if (!$roleColumn || !str_contains((string) $roleColumn['Type'], "'viewer'")) reject(503, 'Viewer accounts are not enabled yet. Run db/auth_viewer_migration.sql in the OME database.');
+        }
         try {
             $db->prepare('INSERT INTO ome_users (full_name,email,password_hash,role,category) VALUES (?,?,?,?,?)')->execute([$fullName, $email, password_hash($password, PASSWORD_DEFAULT), $role, $category]);
         } catch (PDOException $e) {
@@ -294,7 +311,8 @@ try {
         send(201, ['ok' => true]);
     }
     if ($method === 'POST' && $action === 'submissions') {
-        require_user($db);
+        $submissionUser = require_user($db);
+        if ($submissionUser['role'] === 'viewer') reject(403, 'View-only accounts cannot submit surveys');
         $input = body();
         if (($input['consent'] ?? false) !== true) reject(400, 'Consent is required');
         $details = [
@@ -311,6 +329,7 @@ try {
         try {
             $stmt = $db->prepare('INSERT INTO responses (id,response_date,office,unit,service,gender,client_type,cc1,cc2,cc3,sqd,comment,routed,source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
             insert_response($stmt, $row, 'web');
+            ome_sync_organization_references($db,'survey');
             if (implode('', $details) !== '') {
                 $db->prepare('INSERT INTO respondent_details (response_id, encrypted_data) VALUES (?, ?)')->execute([$row['id'], encrypt_details($details, $key)]);
             }
@@ -333,6 +352,7 @@ try {
                 $row['id'] = 'i' . $i;
                 insert_response($stmt, $row, 'import');
             }
+            ome_sync_organization_references($db,'survey');
             $meta = ['source' => clean_text($input['source'] ?? 'CSV import', 250), 'importedAt' => gmdate('c'), 'rows' => count($rows)];
             $db->prepare('UPDATE site_settings SET import_meta_json = ? WHERE singleton = 1')->execute([json_encode($meta, JSON_UNESCAPED_UNICODE)]);
             $db->commit();

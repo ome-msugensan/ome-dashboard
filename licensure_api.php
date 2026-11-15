@@ -12,6 +12,7 @@ final class LicensureError extends RuntimeException {
     public function __construct(int $status, string $message) { parent::__construct($message, $status); }
 }
 require_once __DIR__ . '/private/auth.php';
+require_once __DIR__ . '/private/organization_directory.php';
 function lic_fail(int $status, string $message): never { throw new LicensureError($status, $message); }
 function lic_send(int $status, array $data): never {
     http_response_code($status);
@@ -42,6 +43,13 @@ function lic_int(mixed $value, int $min = 0): int {
 function lic_admin(PDO $db): bool {
     return (ome_current_user($db)['role'] ?? null) === 'admin';
 }
+function lic_record_audit(PDO $db, array $user, string $action, int $target, array $details): ?string {
+    try {
+        $q=$db->prepare('INSERT INTO licensure_audit_log (actor_id, actor_name, action_name, target_id, details_json) VALUES (?,?,?,?,?)');
+        $q->execute([(int)$user['id'],(string)$user['full_name'],$action,$target,json_encode($details,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE|JSON_THROW_ON_ERROR)]);
+        return null;
+    } catch (Throwable $e) { error_log('Licensure audit unavailable: '.$e->getMessage()); return 'The change was saved, but its audit entry could not be recorded. Check the licensure audit table.'; }
+}
 function lic_exists(PDO $db, string $table, string $column, int $id): bool {
     $q = $db->prepare("SELECT 1 FROM $table WHERE $column = ?");
     $q->execute([$id]);
@@ -69,6 +77,12 @@ function lic_period_label(mixed $value): string {
     }
     return $label;
 }
+function lic_period_identity(string $label): ?string {
+    if (!preg_match('/^([A-Za-z]+(?:\s*(?:&|and|\/|-)\s*[A-Za-z]+)?)\s+((?:19|20)\d{2})$/i',trim($label),$m)) return null;
+    $months=['jan'=>1,'january'=>1,'feb'=>2,'february'=>2,'mar'=>3,'march'=>3,'apr'=>4,'april'=>4,'may'=>5,'jun'=>6,'june'=>6,'jul'=>7,'july'=>7,'aug'=>8,'august'=>8,'sep'=>9,'sept'=>9,'september'=>9,'oct'=>10,'october'=>10,'nov'=>11,'november'=>11,'dec'=>12,'december'=>12];
+    $found=[];foreach(preg_split('/\s*(?:&|and|\/|-)\s*/i',$m[1]) as $part){$key=strtolower($part);if(!isset($months[$key]))return null;$found[]=$months[$key];}
+    return $m[2].':'.min($found).':'.max($found);
+}
 
 try {
     $configFile = __DIR__ . '/private/config.php';
@@ -87,15 +101,27 @@ try {
     if ($method === 'GET' && $action === 'data') {
         $user = ome_current_user($db);
         if ($user === null) lic_fail(401, 'Please sign in to continue');
-        $programs = $db->query('SELECT program_id, program_key, program_name, exam_title, sort_order, status FROM licensure_programs ORDER BY sort_order, program_name')->fetchAll();
+        $hasCollege = (bool) $db->query("SHOW COLUMNS FROM licensure_programs LIKE 'college'")->fetch();
+        $collegeColumn = $hasCollege ? 'college' : 'NULL AS college';
+        $programs = $db->query("SELECT program_id, program_key, program_name, exam_title, sort_order, status, $collegeColumn FROM licensure_programs ORDER BY sort_order, program_name")->fetchAll();
         $periods = $db->query('SELECT period_id, program_id, exam_period_label, sort_order FROM licensure_exam_periods ORDER BY program_id, sort_order, period_id')->fetchAll();
         $results = $db->query('SELECT result_id, period_id, group_type, taker_type, passers, takers, rate FROM licensure_results ORDER BY period_id, result_id')->fetchAll();
         $topnotchers = $db->query('SELECT topnotcher_id, period_id, rank_position, full_name, rating FROM licensure_topnotchers ORDER BY period_id, rank_position, full_name')->fetchAll();
-        lic_send(200, compact('programs', 'periods', 'results', 'topnotchers') + ['authenticated' => $user['role'] === 'admin']);
+        $directory=ome_organization_directory($db);
+        foreach ($programs as &$program) if (!empty($program['college'])) [$program['college']]=ome_organization_names($directory,$program['college']);
+        unset($program);
+        lic_send(200, compact('programs', 'periods', 'results', 'topnotchers') + ['authenticated' => $user['role'] === 'admin', 'directory'=>$directory]);
+    }
+    if ($method === 'GET' && $action === 'audit') {
+        if (!lic_admin($db)) lic_fail(403, 'Administrator access is required');
+        try { $entries=$db->query('SELECT id,actor_name,action_name,target_id,details_json,created_at FROM licensure_audit_log ORDER BY id DESC LIMIT 200')->fetchAll(); }
+        catch (PDOException $e) { if($e->getCode()==='42S02')lic_fail(503,'Install the licensure audit table to view the change history.');throw $e; }
+        lic_send(200,['entries'=>$entries]);
     }
     if ($method !== 'POST') lic_fail(404, 'Licensure route not found');
     if (($_SERVER['HTTP_ORIGIN'] ?? '') !== rtrim((string) ($config['app_origin'] ?? ''), '/')) lic_fail(403, 'Request origin is not allowed');
     if (!lic_admin($db)) lic_fail(401, 'Please sign in through OME Admin');
+    $auditUser=ome_current_user($db);
     $input = lic_body();
 
     if ($action === 'save-program') {
@@ -105,17 +131,37 @@ try {
         $title = lic_text($input['exam_title'] ?? null, 255);
         $order = lic_int($input['sort_order'] ?? 0);
         $status = $input['status'] ?? 'Active';
+        $college = lic_text($input['college'] ?? null, 255);
+        if ($college !== '') [$college]=ome_organization_names(ome_organization_directory($db),$college);
+        if ($college !== '') {
+            [$knownCollege]=ome_organization_ids(ome_organization_directory($db),$college);
+            if ($knownCollege===null) {
+                $previous=$db->prepare('SELECT college FROM licensure_programs WHERE program_id=?'); $previous->execute([$id]);
+                if ($previous->fetchColumn()!==$college) lic_fail(400, 'Choose the college from the shared directory.');
+            }
+        }
+        $hasCollege = (bool) $db->query("SHOW COLUMNS FROM licensure_programs LIKE 'college'")->fetch();
+        if (!$hasCollege && $college !== '') lic_fail(503, 'Install the licensure program college database update before assigning a college.');
         if (!preg_match('/^[A-Za-z0-9_-]{2,50}$/', $key) || $name === '' || $title === '' || !in_array($status, ['Active', 'Inactive'], true)) lic_fail(400, 'Complete the program name, key, examination, and status');
+        $db->beginTransaction();
         if ($id > 0) {
-            $q = $db->prepare('UPDATE licensure_programs SET program_key=?, program_name=?, exam_title=?, sort_order=?, status=? WHERE program_id=?');
-            $q->execute([$key, $name, $title, $order, $status, $id]);
+            $withCollege = $hasCollege && array_key_exists('college', $input);
+            $q = $db->prepare('UPDATE licensure_programs SET program_key=?, program_name=?, exam_title=?, sort_order=?, status=?' . ($withCollege ? ', college=?' : '') . ' WHERE program_id=?');
+            $params = [$key, $name, $title, $order, $status];
+            if ($withCollege) $params[] = $college !== '' ? $college : null;
+            $params[] = $id;
+            $q->execute($params);
             if (!lic_exists($db, 'licensure_programs', 'program_id', $id)) lic_fail(404, 'Program not found');
         } else {
-            $q = $db->prepare('INSERT INTO licensure_programs (program_key,program_name,exam_title,sort_order,status) VALUES (?,?,?,?,?)');
-            $q->execute([$key, $name, $title, $order, $status]);
+            $q = $db->prepare('INSERT INTO licensure_programs (program_key,program_name,exam_title,sort_order,status' . ($hasCollege ? ',college' : '') . ') VALUES (?,?,?,?,?' . ($hasCollege ? ',?' : '') . ')');
+            $params = [$key, $name, $title, $order, $status];
+            if ($hasCollege) $params[] = $college !== '' ? $college : null;
+            $q->execute($params);
             $id = (int) $db->lastInsertId();
         }
-        lic_send(200, ['ok' => true, 'program_id' => $id]);
+        ome_sync_organization_references($db,'licensure');
+        $db->commit();
+        $warning=lic_record_audit($db,$auditUser,'save-program',$id,$input); lic_send(200, ['ok' => true, 'program_id' => $id, 'audit_warning'=>$warning]);
     }
 
     if ($action === 'save-period') {
@@ -126,17 +172,22 @@ try {
         $duplicate = $db->prepare('SELECT 1 FROM licensure_exam_periods WHERE program_id=? AND exam_period_label=? AND period_id<>? LIMIT 1');
         $duplicate->execute([$programId, $label, $id]);
         if ($duplicate->fetchColumn()) lic_fail(409, 'This program already has an entry for that exam period');
+        $existing=$db->prepare('SELECT exam_period_label FROM licensure_exam_periods WHERE program_id=? AND period_id<>?');$existing->execute([$programId,$id]);$identity=lic_period_identity($label);
+        foreach($existing->fetchAll() as $candidate) if($identity!==null && lic_period_identity($candidate['exam_period_label'])===$identity) lic_fail(409,'This program already has an entry for those examination months and year.');
         $metrics = $input['results'] ?? null;
         if (!is_array($metrics) || count($metrics) !== 4) lic_fail(400, 'Enter all four result groups');
         $validated = [];
         foreach (['MSU:First', 'MSU:Overall', 'National:First', 'National:Overall'] as $key) {
             $row = $metrics[$key] ?? null;
             if (!is_array($row)) lic_fail(400, 'Enter all four result groups');
-            $passers = lic_int($row['passers'] ?? null);
-            $takers = lic_int($row['takers'] ?? null);
+            $passers = $row['passers'] ?? null;
+            $takers = $row['takers'] ?? null;
+            if ($passers === null && $takers === null) { [$group, $type] = explode(':', $key); $validated[] = [$group, $type, null, null, null]; continue; }
+            $passers = lic_int($passers);
+            $takers = lic_int($takers);
             if ($passers > $takers) lic_fail(400, 'Passers cannot exceed takers');
             [$group, $type] = explode(':', $key);
-            $validated[] = [$group, $type, $passers, $takers, $takers > 0 ? round($passers / $takers * 100, 2) : 0];
+            $validated[] = [$group, $type, $passers, $takers, $takers > 0 ? round($passers / $takers * 100, 2) : null];
         }
         $top = $input['topnotchers'] ?? [];
         if (!is_array($top) || count($top) > 200) lic_fail(400, 'Too many topnotchers');
@@ -171,7 +222,7 @@ try {
             foreach ($topValues as $row) $q->execute([$id, ...$row]);
             $db->commit();
         } catch (Throwable $e) { $db->rollBack(); throw $e; }
-        lic_send(200, ['ok' => true, 'period_id' => $id]);
+        $warning=lic_record_audit($db,$auditUser,'save-period',$id,$input); lic_send(200, ['ok' => true, 'period_id' => $id, 'audit_warning'=>$warning]);
     }
 
     if ($action === 'delete-period') {
@@ -179,7 +230,7 @@ try {
         $q = $db->prepare('DELETE FROM licensure_exam_periods WHERE period_id=?');
         $q->execute([$id]);
         if ($q->rowCount() === 0) lic_fail(404, 'Exam period not found');
-        lic_send(200, ['ok' => true]);
+        $warning=lic_record_audit($db,$auditUser,'delete-period',$id,$input); lic_send(200, ['ok' => true, 'audit_warning'=>$warning]);
     }
 
     if ($action === 'save-topnotcher') {
@@ -196,7 +247,7 @@ try {
             $q->execute([$periodId, $rank, $name, $rating]);
             $id = (int) $db->lastInsertId();
         }
-        lic_send(200, ['ok' => true, 'topnotcher_id' => $id]);
+        $warning=lic_record_audit($db,$auditUser,'save-topnotcher',$id,$input); lic_send(200, ['ok' => true, 'topnotcher_id' => $id, 'audit_warning'=>$warning]);
     }
 
     if ($action === 'delete-topnotcher') {
@@ -204,7 +255,7 @@ try {
         $q = $db->prepare('DELETE FROM licensure_topnotchers WHERE topnotcher_id=?');
         $q->execute([$id]);
         if ($q->rowCount() === 0) lic_fail(404, 'Topnotcher not found');
-        lic_send(200, ['ok' => true]);
+        $warning=lic_record_audit($db,$auditUser,'delete-topnotcher',$id,$input); lic_send(200, ['ok' => true, 'audit_warning'=>$warning]);
     }
     lic_fail(404, 'Licensure route not found');
 } catch (LicensureError $e) {

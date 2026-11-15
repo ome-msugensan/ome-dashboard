@@ -41,7 +41,10 @@ try {
     if ($type !== 'pdf') ar_send(400, ['error' => 'Only PDF reports can be added.']);
     if ($year !== null && (!is_int($year) || $year < 1900 || $year > 2100)) ar_send(400, ['error' => 'Enter a valid year between 1900 and 2100.']);
     if ($id) {
-        $q = $db->prepare('UPDATE annual_reports SET title=?, report_year=?, file_type=?, drive_file_id=? WHERE id=?'); $q->execute([$title, $year, $type, $fileId, $id]);
+        $q=$db->prepare('SELECT drive_file_id FROM annual_reports WHERE id=?');$q->execute([$id]);$existing=$q->fetchColumn();
+        if ($existing === false) ar_send(404, ['error'=>'Report not found.']);
+        if ($existing !== $fileId) ar_send(409, ['error'=>'The linked Drive file cannot be changed when editing report details.']);
+        $q = $db->prepare('UPDATE annual_reports SET title=?, report_year=? WHERE id=?'); $q->execute([$title, $year, $id]);
     } else {
         $q = $db->prepare('INSERT INTO annual_reports (title, report_year, file_type, drive_file_id) VALUES (?, ?, ?, ?)'); $q->execute([$title, $year, $type, $fileId]);
     }

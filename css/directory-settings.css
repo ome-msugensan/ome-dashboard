@@ -1,0 +1,67 @@
+/* Organization directory: styles are scoped so other pages retain their layout. */
+.directory-banner { margin-bottom: 22px !important; }
+.directory-banner .eyebrow { color: #ffcf55; font-size: .75rem; font-weight: 700; letter-spacing: .12em; }
+.directory-banner h1 { margin: 8px 0; color: #fff; font-size: clamp(1.7rem, 3vw, 2.2rem); }
+.directory-banner h1::after { content: ''; display: block; width: 56px; height: 4px; margin-top: 10px; border-radius: 3px; background: var(--gold); }
+.directory-banner p:last-child { color: #f8eaf3; }
+.directory-card { padding: clamp(18px, 2.5vw, 28px); }
+.directory-card-heading { padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.directory-kicker, .directory-dialog-kicker { color: var(--gold-ink); font-size: .72rem; font-weight: 700; letter-spacing: .12em; }
+.directory-card-heading h2 { color: var(--brand-dark); margin: 4px 0; }
+.directory-card-heading p { max-width: 78ch; margin: 0; }
+.directory-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 20px 0; padding: 5px; background: #f8f3f7; border: 1px solid #eee3ea; border-radius: 10px; }
+.directory-tab { flex: 1 1 auto; min-height: 44px; padding: 10px 14px; border: 0; border-radius: 7px; color: var(--brand-dark); background: transparent; font: 600 .92rem var(--font-head); cursor: pointer; }
+.directory-tab:hover { background: #eee0e9; }
+.directory-tab[aria-pressed="true"] { color: #fff; background: var(--brand-dark); box-shadow: 0 2px 5px #4c02392b; }
+.directory-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.directory-search { display: grid; gap: 6px; flex: 1 1 260px; max-width: 560px; color: var(--brand-dark); font-weight: 600; }
+.directory-search input { width: 100%; min-height: 48px; }
+.directory-toolbar .btn { min-height: 48px; }
+.directory-status { margin: 16px 0 10px; font-size: .9rem; }
+.directory-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 9px; }
+.directory-table { width: 100%; min-width: 600px; border-collapse: collapse; }
+.directory-table th { background: var(--brand-soft); color: var(--brand-dark); font-size: .8rem; text-align: center; }
+.directory-table th, .directory-table td { padding: 13px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.directory-table tbody tr:last-child td { border-bottom: 0; }
+.directory-table tbody tr:nth-child(even) { background: #fcf9fb; }
+.directory-table td:last-child { width: 90px; white-space: nowrap; text-align: center; }
+.directory-table .btn { min-height: 40px; }
+.directory-dialog { width: min(720px, calc(100vw - 32px)); max-width: none; max-height: min(90vh, 900px); max-height: min(90dvh, 900px); padding: 0; border: 1px solid var(--brand-line); border-radius: 16px; background: #fff; color: var(--ink); box-shadow: 0 22px 70px #21091f66; overflow: hidden; }
+.directory-dialog::backdrop { background: #1f0a1d99; }
+.directory-dialog-form { display: flex; flex-direction: column; max-height: min(90vh, 900px); max-height: min(90dvh, 900px); }
+.directory-dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex: none; padding: 20px 24px; border-top: 4px solid var(--brand); border-bottom: 1px solid var(--line); }
+.directory-dialog-header h2 { margin: 4px 0 0; color: var(--brand-dark); }
+.directory-dialog-close { flex: none; width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--brand-dark); font-size: 1.6rem; line-height: 1; cursor: pointer; }
+.directory-dialog-close:hover { background: var(--brand-soft); }
+.directory-dialog-body { padding: 22px 24px; overflow-y: auto; overscroll-behavior: contain; }
+.directory-dialog-description { margin: 0 0 18px; color: var(--muted); overflow-wrap: anywhere; }
+.directory-form-grid, .directory-form-grid [data-internal], .directory-form-grid [data-outside] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.directory-form-grid > [data-internal], .directory-form-grid > [data-outside], .directory-form-grid > [data-external] { grid-column: 1 / -1; min-width: 0; }
+.directory-form-grid > label:has([name="scope"]), .directory-form-grid > label:has([name="name"]) { grid-column: 1 / -1; }
+.directory-form-grid label { display: grid; gap: 6px; align-content: start; min-width: 0; color: var(--brand-dark); font-weight: 600; }
+.directory-form-grid :is(input, select) { width: 100%; min-width: 0; min-height: 48px; }
+.directory-match-review { margin-top: 22px; padding: 18px; border: 1px solid var(--brand-line); border-radius: 10px; background: #fcf8fb; }
+.directory-match-review h3, .directory-match-review h4 { color: var(--brand-dark); }
+.directory-match-review > p { margin-bottom: 12px; }
+.directory-matches h4 { margin: 18px 0 8px; }
+.directory-match { display: flex; align-items: flex-start; gap: 12px; padding: 12px; margin: 8px 0; border: 1px solid #e7dce5; border-radius: 8px; background: #fff; line-height: 1.45; overflow-wrap: anywhere; }
+.directory-match input[type="checkbox"] { appearance: auto; flex: 0 0 18px; width: 18px; height: 18px; min-width: 18px; min-height: 18px; margin: 2px 0 0; padding: 0; accent-color: var(--brand); }
+.directory-dialog-error { margin: 14px 0 0; color: var(--bad); }
+.directory-dialog-error:empty { display: none; }
+.directory-dialog-footer { display: flex; flex: none; justify-content: flex-end; gap: 10px; padding: 16px 24px; border-top: 1px solid var(--line); background: #fff; }
+.directory-dialog-footer .btn { min-height: 44px; }
+.directory-dialog :is(button, input, select):focus-visible, .directory-tab:focus-visible, .directory-table-wrap:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+@media (max-width: 600px) {
+  .directory-banner { background-image: none !important; }
+  .directory-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .directory-tab { font-size: .85rem; padding: 9px 8px; }
+  .directory-search { max-width: none; flex-basis: 100%; }
+  .directory-toolbar > .btn { width: 100%; }
+  .directory-dialog { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); }
+  .directory-dialog-form { max-height: calc(100dvh - 20px); }
+  .directory-dialog-header, .directory-dialog-body, .directory-dialog-footer { padding-left: 16px; padding-right: 16px; }
+  .directory-form-grid, .directory-form-grid [data-internal], .directory-form-grid [data-outside] { grid-template-columns: 1fr; }
+  .directory-dialog-footer .btn { flex: 1; }
+  .directory-match-review { padding: 14px; }
+}
+.directory-form-grid > label:has([name="kind"]):last-child { grid-column: 1 / -1; }

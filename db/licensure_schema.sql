@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS licensure_programs (
   program_key varchar(50) NOT NULL,
   program_name varchar(255) NOT NULL,
   exam_title varchar(255) NOT NULL,
+  college varchar(255) DEFAULT NULL,
   created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   sort_order int DEFAULT 0,
   status enum('Active','Inactive') DEFAULT 'Active',
@@ -27,13 +28,24 @@ CREATE TABLE IF NOT EXISTS licensure_results (
   period_id int NOT NULL,
   group_type enum('MSU','National') NOT NULL,
   taker_type enum('First','Overall') NOT NULL,
-  passers int DEFAULT 0,
-  takers int DEFAULT 0,
-  rate decimal(5,2) DEFAULT 0.00,
+  passers int DEFAULT NULL,
+  takers int DEFAULT NULL,
+  rate decimal(5,2) DEFAULT NULL,
   created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY licensure_result_period_idx (period_id),
   CONSTRAINT ome_licensure_result_period_fk FOREIGN KEY (period_id)
     REFERENCES licensure_exam_periods (period_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS licensure_audit_log (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  actor_id INT UNSIGNED NOT NULL,
+  actor_name VARCHAR(255) NOT NULL,
+  action_name VARCHAR(40) NOT NULL,
+  target_id INT NOT NULL,
+  details_json MEDIUMTEXT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY licensure_audit_created_idx (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS licensure_topnotchers (

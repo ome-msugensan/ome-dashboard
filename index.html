@@ -8,16 +8,19 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" href="img/favicon.png">
-  <link rel="stylesheet" href="css/styles.css?v=20261108-edit-scope-v8">
+  <link rel="stylesheet" href="css/styles.css?v=20261111-licensure-excel-v6">
   <link rel="stylesheet" href="css/survey.css?v=20261108-title-case-v7">
   <link rel="stylesheet" href="css/kpi.css?v=20261108-title-case-v8">
   <link rel="stylesheet" href="css/finance.css?v=20261108-title-case-v3">
-  <link rel="stylesheet" href="css/publications.css?v=20261105-faculty-affiliations-v1">
-  <link rel="stylesheet" href="css/annual-report.css?v=20261105-featured-design-v2">
-  <link rel="stylesheet" href="css/annual-reader.css?v=20261105-drive-manager-v1">
-  <link rel="stylesheet" href="css/ter.css?v=20261108-ter-detail-v49">
+  <link rel="stylesheet" href="css/publications.css?v=20261115-layout-v2">
+  <link rel="stylesheet" href="css/annual-report.css?v=20261115-confirm-v1">
+  <link rel="stylesheet" href="css/annual-reader.css?v=20261110-annual-reader-v2">
+  <link rel="stylesheet" href="css/ter.css?v=20261108-ter-detail-v51">
+  <link rel="stylesheet" href="css/directory-settings.css?v=20261112-design-v1">
+  <link rel="stylesheet" href="css/motion.css?v=20261114-motion-v2">
+  <link rel="stylesheet" href="css/confirm-dialog.css?v=20261115-confirm-v1">
   <style>
-    .account-actions { margin-left: auto; display: flex; align-items: stretch; min-width: 0; }
+    .account-actions { display: flex; align-items: stretch; min-width: 0; }
     .auth-wrap { display: grid; place-items: center; min-height: min(650px, 75vh); padding: 36px 16px; }
     .auth-card { width: min(100%, 440px); padding: 32px; border: 1px solid #e5dce4; border-top: 5px solid #720455; border-radius: 16px; background: #fff; box-shadow: 0 12px 32px rgba(52,11,42,.09); }
     .auth-card h1 { margin: 0 0 5px; color: #260b25; font: 700 1.8rem "Jost", sans-serif; }
@@ -29,7 +32,7 @@
     .auth-card button:disabled { opacity: .6; cursor: wait; }
     .auth-error { min-height: 1.5em; margin-top: 10px; color: #a10e2a; font-weight: 600; }
     /* Keep the navigation and landing page usable when a host caches an older stylesheet. */
-    nav.tabs .inner { display: flex; align-items: stretch; gap: 6px; max-width: 1240px; min-height: 64px; padding: 0 16px; }
+    nav.tabs .inner { display: flex; align-items: stretch; justify-content: space-between; gap: 6px; max-width: 1500px; min-height: 64px; padding: 0 16px; }
     nav.tabs .home-link { display: inline-flex; align-items: center; min-height: 64px; padding: 12px 20px; border-bottom: 3px solid transparent; color: #fff; font-family: "Jost", sans-serif; font-weight: 600; text-decoration: none; white-space: nowrap; }
     nav.tabs .home-link:hover, nav.tabs .home-link.active { background: rgba(255,255,255,.08); border-bottom-color: #ffab00; }
     nav.tabs .home-link:focus-visible, nav.tabs .nav-dropdown-toggle:focus-visible, body > .nav-menu a:focus-visible, body > .nav-menu button:focus-visible { outline: 3px solid #ffab00; outline-offset: -3px; }
@@ -39,30 +42,37 @@
     nav.tabs .nav-dropdown-toggle.open .nav-chevron { transform: translateY(2px) rotate(225deg); }
     body > .nav-menu { position: fixed; z-index: 1000; width: min(280px, calc(100vw - 24px)); max-height: min(60vh, 360px); overflow-y: auto; padding: 6px; border: 1px solid #e7cde0; border-radius: 10px; background: #fff; box-shadow: 0 12px 28px rgba(40,10,32,.2); }
     body > .nav-menu[hidden] { display: none !important; }
+    .nav-menu-heading { margin: 2px 8px 5px; padding: 9px 9px 7px; border-bottom: 1px solid #e7dce5; color: #720455; font: 700 .78rem "Jost", sans-serif; letter-spacing: .04em; }
     body > .nav-menu a, body > .nav-menu .account-signout { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 10px 14px; border: 0; border-left: 3px solid transparent; border-radius: 6px; background: transparent; color: #1f1a24; font: 500 .95rem "Jost", sans-serif; text-align: left; text-decoration: none; cursor: pointer; }
     body > .nav-menu a:hover, body > .nav-menu a.active { background: #f7eaf3; color: #4c0239; }
     body > .nav-menu a.active { border-left-color: #720455; font-weight: 600; }
     body > .nav-menu .account-signout:hover { background: #f7eaf3; color: #4c0239; }
     .nav-account-name { margin: 4px 8px 6px; padding: 8px 6px 12px; border-bottom: 1px solid #e7dce5; color: #5f5a66; font: 600 .86rem "Jost", sans-serif; overflow-wrap: anywhere; }
     nav.tabs[hidden], body > .nav-menu a[hidden], .account-actions[hidden] { display: none !important; }
-    .home-hero { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(220px, .7fr); gap: 28px; align-items: center; min-height: 320px; padding: clamp(28px, 5vw, 58px); border-radius: 16px; background: #720455; color: #fff; overflow: hidden; }
+    .home-hero { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(160px, .5fr); gap: 24px; align-items: center; padding: clamp(26px, 4vw, 44px); border-radius: 16px; background: #720455; color: #fff; overflow: hidden; }
     .home-eyebrow { display: block; margin-bottom: 12px; color: #ffd075; font-family: "Jost", sans-serif; font-size: .83rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
-    .home-hero h1 { max-width: 650px; margin: 0 0 14px; color: #fff; font-family: "Jost", sans-serif; font-size: clamp(2rem, 4vw, 3.2rem); line-height: 1.1; }
+    .home-hero h1 { max-width: 800px; margin: 0 0 14px; color: #fff; font-family: "Jost", sans-serif; font-size: clamp(2rem, 3.4vw, 2.9rem); line-height: 1.12; }
     .home-hero p { max-width: 610px; margin-bottom: 24px; color: #f5deee; font-size: 1.05rem; }
     .home-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-    .home-actions a { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 10px 18px; border: 1px solid #fff; border-radius: 8px; font-family: "Jost", sans-serif; font-weight: 700; text-decoration: none; }
-    .home-actions a:focus-visible, .home-option:focus-visible { outline: 3px solid #ffab00; outline-offset: 3px; }
+    .home-actions button { display: inline-flex; align-items: center; justify-content: center; gap:8px; min-height: 46px; padding: 10px 18px; border: 1px solid #ffab00; border-radius: 8px; font:700 1rem "Jost", sans-serif; cursor:pointer; }
+    .home-actions button:focus-visible, .home-option:focus-visible { outline: 3px solid #ffab00; outline-offset: 3px; }
     .home-actions .primary { border-color: #ffab00; background: #ffab00; color: #301021; }
     .home-actions .primary:hover { background: #ffc145; }
     .home-actions .secondary { background: transparent; color: #fff; }
     .home-actions .secondary:hover { background: rgba(255,255,255,.12); }
-    .home-mark { width: min(100%, 270px); justify-self: center; opacity: .9; }
-    .home-section-title { margin: 28px 0 14px; color: #1f1a24; font-family: "Jost", sans-serif; font-size: 1.35rem; }
-    .home-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-    .home-option { display: block; min-height: 150px; padding: 22px; border: 1px solid #e4e1e6; border-top: 4px solid #720455; border-radius: 12px; background: #fff; box-shadow: 0 2px 6px rgba(40,10,32,.06); color: #1f1a24; text-decoration: none; }
-    .home-option:hover { border-color: #720455; box-shadow: 0 6px 18px rgba(40,10,32,.12); transform: translateY(-2px); }
-    .home-option strong { display: block; margin-bottom: 7px; color: #720455; font-family: "Jost", sans-serif; font-size: 1.1rem; }
-    .home-option span { color: #5f5a66; }
+    .home-mark { width: min(100%, 210px); justify-self: center; opacity: .85; }
+    .home-section-title { margin: 32px 0 8px; color: #1f1a24; font-family: "Jost", sans-serif; font-size: 1.5rem; }
+    .home-intro { color:#5f5a66; margin-bottom:18px; }
+    .home-group { margin-top:24px; }
+    .home-group h3 { margin:0 0 12px; color:#4c0239; font-size:1.12rem; }
+    .home-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+    .home-option { display:flex; align-items:flex-start; gap:14px; min-height:118px; padding:18px; border:1px solid #e4dce2; border-radius:12px; background:#fff; box-shadow:0 2px 6px rgba(40,10,32,.06); color:#1f1a24; text-decoration:none; }
+    .home-option:hover { border-color:#a65a91; box-shadow:0 6px 18px rgba(40,10,32,.12); }
+    .home-icon { flex:0 0 42px; height:42px; display:grid; place-items:center; border-radius:10px; background:#f7eaf3; color:#720455; }
+    .home-icon svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+    .home-option strong { display:block; margin-bottom:5px; color:#720455; font-family:"Jost",sans-serif; font-size:1.05rem; }
+    .home-option .home-description { display:block; color:#5f5a66; font-size:.9rem; line-height:1.45; }
+    .home-explore { scroll-margin-top:85px; }
     .mobile-nav-toggle, .mobile-nav-current, .mobile-nav-panel { display: none; }
     .mobile-nav-panel[hidden] { display: none !important; }
     #terMenuToggle[hidden], #mobileTerSection[hidden] { display: none !important; }
@@ -71,19 +81,23 @@
       .home-mark { display: none; }
       .home-options { grid-template-columns: 1fr; }
     }
-    @media (max-width: 1024px) {
+    @media (max-width: 1350px) {
       nav.tabs { position: sticky; top: 0; }
       nav.tabs .inner { min-height: 56px; padding: 0 16px; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 12px; }
       nav.tabs .inner > .home-link, nav.tabs .inner > .nav-dropdown-toggle, nav.tabs .account-actions { display: none !important; }
       .mobile-nav-toggle { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border: 1px solid rgba(255,255,255,.65); border-radius: 8px; background: transparent; color: #fff; font: 600 .95rem "Jost", sans-serif; cursor: pointer; }
       .mobile-nav-toggle:hover, .mobile-nav-toggle[aria-expanded="true"] { background: rgba(255,255,255,.14); border-color: #ffab00; }
-      .mobile-nav-toggle:focus-visible, .mobile-nav-panel a:focus-visible, .mobile-nav-panel button:focus-visible { outline: 3px solid #ffab00; outline-offset: 2px; }
+      .mobile-nav-toggle:focus-visible, .mobile-nav-panel a:focus-visible, .mobile-nav-panel button:focus-visible, .mobile-nav-panel summary:focus-visible { outline: 3px solid #ffab00; outline-offset: 2px; }
       .mobile-nav-icon { display: grid; gap: 4px; width: 19px; }
       .mobile-nav-icon i { display: block; height: 2px; border-radius: 2px; background: currentColor; }
       .mobile-nav-current { display: block; min-width: 0; max-width: 58%; overflow: hidden; color: #fff; font: 600 .9rem "Jost", sans-serif; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
       .mobile-nav-panel:not([hidden]) { display: block; position: absolute; top: 100%; left: 0; right: 0; z-index: 30; max-height: calc(100dvh - 110px); overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px 18px; border-bottom: 3px solid #ffab00; background: #fff; box-shadow: 0 16px 26px rgba(31,10,29,.22); }
-      .mobile-nav-section + .mobile-nav-section { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e4e1e6; }
-      .mobile-nav-heading { margin: 0 0 5px; padding: 0 12px; color: #720455; font: 700 .75rem "Jost", sans-serif; letter-spacing: .07em; text-transform: uppercase; }
+      .mobile-nav-section + .mobile-nav-section { border-top: 1px solid #e4e1e6; }
+      .mobile-nav-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:48px; padding:10px 12px; color:#720455; font:700 .95rem "Jost", sans-serif; cursor:pointer; list-style:none; }
+      .mobile-nav-heading::-webkit-details-marker { display:none; }
+      .mobile-nav-heading::after { content:""; width:8px; height:8px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(45deg) translateY(-2px); }
+      details[open] > .mobile-nav-heading::after { transform:rotate(225deg); }
+      .mobile-nav-section[hidden] { display:none !important; }
       .mobile-nav-panel a { display: flex; align-items: center; min-height: 44px; padding: 9px 12px; border-left: 3px solid transparent; border-radius: 7px; color: #1f1a24; font: 600 .95rem "Jost", sans-serif; text-decoration: none; }
       .mobile-nav-panel a[hidden] { display: none !important; }
       .mobile-nav-panel a:hover, .mobile-nav-panel a.active { border-left-color: #720455; background: #f7eaf3; color: #4c0239; }
@@ -93,8 +107,9 @@
       .mobile-nav-panel #mobileSignOutButton:hover { background: #f7eaf3; }
     }
     /* Keep navigation on one line on smaller desktop screens. */
-    @media (min-width: 1025px) and (max-width: 1450px) { nav.tabs .inner { gap: 0; } nav.tabs .home-link, nav.tabs .nav-dropdown-toggle { gap: 7px; padding-left: 11px; padding-right: 11px; font-size: .9rem; } }
-    @media (max-width: 480px) { .auth-card { padding: 22px 18px; } .home-hero { padding: 26px 20px; } .home-hero h1 { font-size: clamp(1.7rem, 8vw, 2.2rem); } .home-actions a { width: 100%; } .home-option { min-height: 0; padding: 18px; } }
+    @media (min-width: 1351px) and (max-width: 1600px) { nav.tabs .inner { gap: 0; } nav.tabs .home-link, nav.tabs .nav-dropdown-toggle { gap: 7px; padding-left: 9px; padding-right: 9px; font-size: .86rem; } }
+    @media (min-width:701px) and (max-width:1000px) { .home-options { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media (max-width: 480px) { .auth-card { padding: 22px 18px; } .home-hero { padding: 26px 20px; } .home-hero h1 { font-size: clamp(1.7rem, 8vw, 2.2rem); } .home-actions button { width: 100%; } .home-option { min-height: 0; padding: 16px; } }
   </style>
 </head>
 <body>
@@ -125,7 +140,7 @@
   <nav class="tabs" aria-label="Main" hidden><div class="inner">
     <a class="home-link" href="#/home" data-route="home">Home</a>
     <button class="nav-dropdown-toggle" id="surveyMenuToggle" type="button" aria-controls="surveyMenu" aria-expanded="false">Surveys <span class="nav-chevron" aria-hidden="true"></span></button>
-    <button class="nav-dropdown-toggle" id="terMenuToggle" type="button" aria-controls="terMenu" aria-expanded="false" aria-label="Teaching Efficiency Rating" title="Teaching Efficiency Rating" hidden>TER <span class="nav-chevron" aria-hidden="true"></span></button>
+    <button class="nav-dropdown-toggle" id="terMenuToggle" type="button" aria-controls="terMenu" aria-expanded="false" aria-label="Teaching Efficiency Rating" title="Teaching Efficiency Rating" hidden>Teaching Efficiency Rating <span class="nav-chevron" aria-hidden="true"></span></button>
     <button class="nav-dropdown-toggle" id="licensureMenuToggle" type="button" aria-controls="licensureMenu" aria-expanded="false">Licensure <span class="nav-chevron" aria-hidden="true"></span></button>
     <button class="nav-dropdown-toggle" id="kpiMenuToggle" type="button" aria-controls="kpiMenu" aria-expanded="false">University KPIs <span class="nav-chevron" aria-hidden="true"></span></button>
     <button class="nav-dropdown-toggle" id="financeMenuToggle" type="button" aria-controls="financeMenu" aria-expanded="false">Financial Performance <span class="nav-chevron" aria-hidden="true"></span></button>
@@ -135,71 +150,77 @@
     <button class="mobile-nav-toggle" id="mobileNavToggle" type="button" aria-controls="mobileMenu" aria-expanded="false"><span class="mobile-nav-icon" aria-hidden="true"><i></i><i></i><i></i></span> Menu</button>
     <span class="mobile-nav-current" id="mobileCurrentPage" aria-live="polite">Home</span>
   </div><div class="mobile-nav-panel" id="mobileMenu" hidden>
-    <div class="mobile-nav-section"><p class="mobile-nav-heading">Navigation</p><a href="#/home" data-route="home">Home</a></div>
-    <div class="mobile-nav-section"><p class="mobile-nav-heading">Client Satisfaction Survey</p>
-      <a href="#/dashboard" data-route="dashboard">Dashboard</a><a href="#/evaluate" data-route="evaluate">Evaluate an Office</a><a href="#/quality" data-route="quality">Service Quality</a><a href="#/reports" data-route="reports">Reports</a><a href="#/admin" data-route="admin">Admin</a><a href="#/users" data-route="users">Users</a>
-    </div>
-    <div class="mobile-nav-section" id="mobileTerSection" hidden><p class="mobile-nav-heading">Teaching Efficiency Rating</p><a href="#/ter" data-route="ter">Summary Dashboard</a><a href="#/ter-performance" data-route="ter-performance">College and Department Performance</a><a href="#/ter-faculty" data-route="ter-faculty">Faculty Records</a><a href="#/ter-manage" data-route="ter-manage">Manage Data</a></div>
-    <div class="mobile-nav-section"><p class="mobile-nav-heading">Licensure</p>
+    <a href="#/home" data-route="home">Home</a>
+    <details class="mobile-nav-section"><summary class="mobile-nav-heading">Client Satisfaction Survey</summary>
+      <a href="#/dashboard" data-route="dashboard">Dashboard</a><a href="#/evaluate" data-route="evaluate">Evaluate an Office</a><a href="#/quality" data-route="quality">Service Quality</a><a href="#/reports" data-route="reports">Reports</a><a href="#/admin" data-route="admin">Admin</a>
+    </details>
+    <details class="mobile-nav-section" id="mobileTerSection" hidden><summary class="mobile-nav-heading">Teaching Efficiency Rating</summary><a href="#/ter" data-route="ter">Summary Dashboard</a><a href="#/ter-performance" data-route="ter-performance">College and Department Performance</a><a href="#/ter-faculty" data-route="ter-faculty">Faculty Records</a><a href="#/ter-manage" data-route="ter-manage">Manage Data</a></details>
+    <details class="mobile-nav-section"><summary class="mobile-nav-heading">Licensure</summary>
       <a href="#/licensure" data-route="licensure">Performance Dashboard</a><a href="#/licensure-topnotchers" data-route="licensure-topnotchers">Topnotchers</a><a href="#/licensure-manage" data-route="licensure-manage">Manage Data</a>
-    </div>
-    <div class="mobile-nav-section"><p class="mobile-nav-heading">University KPI Monitoring</p><a href="#/kpi" data-route="kpi">KPI Dashboard</a><a href="#/kpi-manage" data-route="kpi-manage">Update KPI Data</a></div>
-    <div class="mobile-nav-section"><p class="mobile-nav-heading">Financial Performance</p><a href="#/finance" data-route="finance">Budget Dashboard</a><a href="#/finance-findings" data-route="finance-findings">Findings &amp; Recommendations</a><a href="#/finance-annexes" data-route="finance-annexes">Line Items &amp; Execution Report</a></div>
-    <div class="mobile-nav-section"><p class="mobile-nav-heading">Publications</p><a href="#/publications" data-route="publications">Scopus-Indexed Publications</a><a href="#/publication-rankings" data-route="publication-rankings">Department Rankings</a><a href="#/faculty-rankings" data-route="faculty-rankings">Faculty Rankings</a></div>
-    <div class="mobile-nav-section"><p class="mobile-nav-heading">Annual Reports</p><a href="#/annual-report" data-route="annual-report">Annual Reports</a></div>
-    <div class="mobile-nav-section"><p class="mobile-nav-heading">Account</p><div class="mobile-nav-account"><span id="mobileAccountName"></span><a href="#/account" data-route="account">My account</a></div><button id="mobileSignOutButton" type="button">Sign out</button></div>
+    </details>
+    <details class="mobile-nav-section"><summary class="mobile-nav-heading">University KPI Monitoring</summary><a href="#/kpi" data-route="kpi">KPI Dashboard</a><a href="#/kpi-manage" data-route="kpi-manage">Update KPI Data</a></details>
+    <details class="mobile-nav-section"><summary class="mobile-nav-heading">Financial Performance</summary><a href="#/finance" data-route="finance">Budget Dashboard</a><a href="#/finance-findings" data-route="finance-findings">Findings &amp; Recommendations</a><a href="#/finance-annexes" data-route="finance-annexes">Line Items &amp; Execution Report</a></details>
+    <details class="mobile-nav-section"><summary class="mobile-nav-heading">Publications</summary><a href="#/publications-dashboard" data-route="publications-dashboard">Summary Dashboard</a><a href="#/publications" data-route="publications">Scopus-Indexed Publications</a><a href="#/publication-rankings" data-route="publication-rankings">Department Rankings</a><a href="#/faculty-rankings" data-route="faculty-rankings">Faculty Rankings</a><a href="#/publications-manage" data-route="publications-manage" hidden>Manage Data</a><a href="#/publications-unpublished" data-route="publications-unpublished" hidden>Unpublished Publications</a></details>
+    <a href="#/annual-report" data-route="annual-report">Annual Reports</a>
+    <details class="mobile-nav-section"><summary class="mobile-nav-heading">Account</summary><div class="mobile-nav-account"><span id="mobileAccountName"></span></div><a href="#/account" data-route="account">My account</a><a href="#/users" data-route="users" hidden>Manage Users</a><button id="mobileSignOutButton" type="button">Sign out</button></details>
   </div></nav>
-  <div class="nav-menu" id="surveyMenu" role="navigation" aria-label="Client Satisfaction Survey pages" hidden>
+  <div class="nav-menu" id="surveyMenu" role="navigation" aria-label="Client Satisfaction Survey pages" hidden><p class="nav-menu-heading">Surveys</p>
     <a href="#/dashboard" data-route="dashboard">Dashboard</a>
     <a href="#/evaluate" data-route="evaluate">Evaluate an Office</a>
     <a href="#/quality" data-route="quality">Service Quality</a>
     <a href="#/reports" data-route="reports">Reports</a>
     <a href="#/admin" data-route="admin">Admin</a>
-    <a href="#/users" data-route="users">Users</a>
   </div>
-  <div class="nav-menu" id="terMenu" role="navigation" aria-label="Teaching Efficiency Rating pages" hidden><a href="#/ter" data-route="ter">Summary Dashboard</a><a href="#/ter-performance" data-route="ter-performance">College and Department Performance</a><a href="#/ter-faculty" data-route="ter-faculty">Faculty Records</a><a href="#/ter-manage" data-route="ter-manage">Manage Data</a></div>
-  <div class="nav-menu" id="licensureMenu" role="navigation" aria-label="Licensure pages" hidden>
+  <div class="nav-menu" id="terMenu" role="navigation" aria-label="Teaching Efficiency Rating pages" hidden><p class="nav-menu-heading">Teaching Efficiency Rating</p><a href="#/ter" data-route="ter">Summary Dashboard</a><a href="#/ter-performance" data-route="ter-performance">College and Department Performance</a><a href="#/ter-faculty" data-route="ter-faculty">Faculty Records</a><a href="#/ter-manage" data-route="ter-manage">Manage Data</a></div>
+  <div class="nav-menu" id="licensureMenu" role="navigation" aria-label="Licensure pages" hidden><p class="nav-menu-heading">Licensure</p>
     <a href="#/licensure" data-route="licensure">Performance Dashboard</a>
     <a href="#/licensure-topnotchers" data-route="licensure-topnotchers">Topnotchers</a>
     <a href="#/licensure-manage" data-route="licensure-manage">Manage Data</a>
   </div>
-  <div class="nav-menu" id="kpiMenu" role="navigation" aria-label="University KPI Monitoring pages" hidden><a href="#/kpi" data-route="kpi">KPI Dashboard</a><a href="#/kpi-manage" data-route="kpi-manage">Update KPI Data</a></div>
-  <div class="nav-menu" id="financeMenu" role="navigation" aria-label="Financial Performance pages" hidden><a href="#/finance" data-route="finance">Budget Dashboard</a><a href="#/finance-findings" data-route="finance-findings">Findings &amp; Recommendations</a><a href="#/finance-annexes" data-route="finance-annexes">Line Items &amp; Execution Report</a></div>
-  <div class="nav-menu" id="publicationsMenu" role="navigation" aria-label="Publication pages" hidden><a href="#/publications" data-route="publications">Scopus-Indexed Publications</a><a href="#/publication-rankings" data-route="publication-rankings">Department Rankings</a><a href="#/faculty-rankings" data-route="faculty-rankings">Faculty Rankings</a></div>
-  <div class="nav-menu" id="accountMenu" role="navigation" aria-label="Account options" hidden><p class="nav-account-name" id="accountName"></p><a href="#/account" data-route="account">My account</a><button class="account-signout" id="signOutButton" type="button">Sign out</button></div>
-  <template id="authTemplate"><div class="auth-wrap"><div class="auth-card"><h1 id="authTitle">Sign In</h1><p id="authDescription">Use your OME account to access the dashboards and survey.</p>
+  <div class="nav-menu" id="kpiMenu" role="navigation" aria-label="University KPI Monitoring pages" hidden><p class="nav-menu-heading">University KPIs</p><a href="#/kpi" data-route="kpi">KPI Dashboard</a><a href="#/kpi-manage" data-route="kpi-manage">Update KPI Data</a></div>
+  <div class="nav-menu" id="financeMenu" role="navigation" aria-label="Financial Performance pages" hidden><p class="nav-menu-heading">Financial Performance</p><a href="#/finance" data-route="finance">Budget Dashboard</a><a href="#/finance-findings" data-route="finance-findings">Findings &amp; Recommendations</a><a href="#/finance-annexes" data-route="finance-annexes">Line Items &amp; Execution Report</a></div>
+  <div class="nav-menu" id="publicationsMenu" role="navigation" aria-label="Publication pages" hidden><p class="nav-menu-heading">Publications</p><a href="#/publications-dashboard" data-route="publications-dashboard">Summary Dashboard</a><a href="#/publications" data-route="publications">Scopus-Indexed Publications</a><a href="#/publication-rankings" data-route="publication-rankings">Department Rankings</a><a href="#/faculty-rankings" data-route="faculty-rankings">Faculty Rankings</a><a href="#/publications-manage" data-route="publications-manage" hidden>Manage Data</a><a href="#/publications-unpublished" data-route="publications-unpublished" hidden>Unpublished Publications</a></div>
+  <div class="nav-menu" id="accountMenu" role="navigation" aria-label="Account options" hidden><p class="nav-menu-heading">Account</p><p class="nav-account-name" id="accountName"></p><a href="#/account" data-route="account">My account</a><a href="#/users" data-route="users" hidden>Manage Users</a><button class="account-signout" id="signOutButton" type="button">Sign out</button></div>
+  <template id="authTemplate"><div class="auth-wrap"><div class="auth-card"><span class="auth-kicker">OFFICE OF MONITORING AND EVALUATION</span><h1 id="authTitle">Sign In</h1><p id="authDescription">Use your OME account to access the dashboards and survey.</p>
     <form id="authForm"><div id="authNameField" hidden><label for="authName">Full name</label><input id="authName" autocomplete="name" maxlength="150"></div>
       <label for="authEmail">Email address</label><input id="authEmail" type="email" autocomplete="username" required maxlength="254">
-      <label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="current-password" required>
-      <div id="authPasscodeField" hidden><label for="authPasscode">Existing OME admin passcode</label><input id="authPasscode" type="password" autocomplete="off"></div>
+      <label for="authPassword">Password</label><div class="account-password"><input id="authPassword" type="password" autocomplete="current-password" required><button class="account-reveal" data-auth-password="authPassword" type="button" aria-label="Show password" aria-pressed="false">Show</button></div><span class="auth-help" id="authPasswordHelp" hidden>Use 12 to 128 characters.</span>
+      <div id="authPasscodeField" hidden><label for="authPasscode">Existing OME admin passcode</label><div class="account-password"><input id="authPasscode" type="password" autocomplete="off"><button class="account-reveal" data-auth-password="authPasscode" type="button" aria-label="Show existing admin passcode" aria-pressed="false">Show</button></div></div>
       <div class="auth-error" id="authError" role="alert"></div><button id="authSubmit" type="submit">Sign in</button></form></div></div></template>
   <div class="pattern-strip" aria-hidden="true"></div>
   <main id="view"></main>
   <template id="homeTemplate">
     <section class="home-hero" aria-labelledby="home-title">
       <div>
-        <span class="home-eyebrow">MSU – General Santos</span>
-        <h1 id="home-title">Help Us Make Every Service Better.</h1>
-        <p>Share your experience with a university office, or explore what clients are saying through the Client Satisfaction Survey.</p>
+        <span class="home-eyebrow">MSU – General Santos · Office of Monitoring and Evaluation</span>
+        <h1 id="home-title">University Insights, All in One Place.</h1>
+        <p>Explore university performance, research, surveys, and reports.</p>
         <div class="home-actions">
-          <a class="primary" href="#/evaluate">Evaluate an Office</a>
-          <a class="secondary" href="#/dashboard">View Dashboard</a>
+          <button class="primary" type="button" id="home-explore-button">Explore Dashboards <span aria-hidden="true">↓</span></button>
         </div>
       </div>
       <img class="home-mark" src="img/seal-outline.png" alt="" aria-hidden="true">
     </section>
-    <section aria-labelledby="home-explore-title">
-      <h2 class="home-section-title" id="home-explore-title">What Would You Like to Do?</h2>
-      <div class="home-options">
-        <a class="home-option" href="#/evaluate"><strong>Evaluate an Office →</strong><span>Tell us about a recent service experience.</span></a>
-        <a class="home-option" href="#/dashboard"><strong>Explore the Dashboard →</strong><span>See client satisfaction results and trends.</span></a>
-        <a class="home-option" href="#/reports"><strong>View Reports →</strong><span>Explore summaries of survey responses.</span></a>
-        <a class="home-option" href="#/licensure"><strong>Licensure Performance →</strong><span>Explore examination results and topnotchers.</span></a>
-        <a class="home-option" href="#/publications"><strong>Scopus-Indexed Publications →</strong><span>Explore publication records and department rankings.</span></a>
-        <a class="home-option" href="#/kpi"><strong>University KPI Monitoring →</strong><span>Review strategic directions, annual targets, and accomplishments.</span></a>
-        <a class="home-option" href="#/finance"><strong>Financial Performance →</strong><span>Track GAA budget allocation and utilization, FY 2020–2026.</span></a>
-        <a class="home-option" href="#/annual-report"><strong>Annual Reports →</strong><span>Browse and read the University's annual reports.</span></a>
-      </div>
+    <section class="home-explore" aria-labelledby="home-explore-title" tabindex="-1">
+      <h2 class="home-section-title" id="home-explore-title">Explore OME</h2>
+      <p class="home-intro">Choose a section to explore its dashboards and reports.</p>
+      <section class="home-group" aria-labelledby="home-surveys"><h3 id="home-surveys">Surveys</h3><div class="home-options">
+        <a class="home-option" href="#/evaluate"><span class="home-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/></svg></span><span><strong>Evaluate an Office →</strong><span class="home-description">Share feedback about a recent university service.</span></span></a>
+        <a class="home-option" href="#/dashboard"><span class="home-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M8 16v-5m4 5V7m4 9v-3"/></svg></span><span><strong>Survey Dashboard →</strong><span class="home-description">Explore client satisfaction results and trends.</span></span></a>
+        <a class="home-option" href="#/reports"><span class="home-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/></svg></span><span><strong>Survey Reports →</strong><span class="home-description">View summaries of survey responses.</span></span></a>
+      </div></section>
+      <section class="home-group" aria-labelledby="home-academic"><h3 id="home-academic">Teaching and Academic Performance</h3><div class="home-options">
+        <a class="home-option" href="#/ter" data-home-admin hidden><span class="home-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5-9 5zM6 10v6c3 3 9 3 12 0v-6M21 8v7"/></svg></span><span><strong>Teaching Efficiency Rating →</strong><span class="home-description">Review faculty teaching evaluation results.</span></span></a>
+        <a class="home-option" href="#/licensure"><span class="home-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M8 16v-5m4 5V7m4 9v-3"/></svg></span><span><strong>Licensure Performance →</strong><span class="home-description">Explore examination results and topnotchers.</span></span></a>
+        <a class="home-option" href="#/kpi"><span class="home-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 12l6-6"/></svg></span><span><strong>University KPI Monitoring →</strong><span class="home-description">Review strategic targets and accomplishments.</span></span></a>
+      </div></section>
+      <section class="home-group" aria-labelledby="home-research"><h3 id="home-research">Research and Resources</h3><div class="home-options">
+        <a class="home-option" href="#/publications-dashboard"><span class="home-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h6a3 3 0 0 1 3 3v13a3 3 0 0 0-3-3H4zM20 4h-4a3 3 0 0 0-3 3v13a3 3 0 0 1 3-3h4z"/></svg></span><span><strong>Publications →</strong><span class="home-description">Explore publication records, trends, and rankings.</span></span></a>
+        <a class="home-option" href="#/annual-report"><span class="home-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/></svg></span><span><strong>Annual Reports →</strong><span class="home-description">Browse and read the University's annual reports.</span></span></a>
+      </div></section>
+      <section class="home-group" aria-labelledby="home-finance"><h3 id="home-finance">University Finance</h3><div class="home-options">
+        <a class="home-option" href="#/finance"><span class="home-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5M5 10v7m5-7v7m4-7v7m5-7v7M3 19h18"/></svg></span><span><strong>Financial Performance →</strong><span class="home-description">Explore university budget allocation and utilization.</span></span></a>
+      </div></section>
     </section>
   </template>
   <footer class="site">
@@ -221,6 +242,8 @@
     }
   </script>
   <script src="js/table-scroll.js?v=20261107-wide-tables-v4"></script>
+  <script src="js/chart-motion.js?v=20261110-chart-motion-v1"></script>
+  <script src="js/confirm-dialog.js?v=20261115-confirm-v1"></script>
   <script>
     const surveyMenu = document.getElementById('surveyMenu');
     const surveyMenuToggle = document.getElementById('surveyMenuToggle');
@@ -239,10 +262,14 @@
     const menus = [[surveyMenu, surveyMenuToggle], [terMenu, terMenuToggle], [licensureMenu, licensureMenuToggle], [kpiMenu, kpiMenuToggle], [financeMenu, financeMenuToggle], [publicationsMenu, publicationsMenuToggle], [accountMenu, accountMenuToggle]];
     const mobileMenu = document.getElementById('mobileMenu');
     const mobileNavToggle = document.getElementById('mobileNavToggle');
-    const mobilePageNames = { home: 'Home', dashboard: 'Survey Dashboard', evaluate: 'Evaluate an Office', quality: 'Service Quality', reports: 'Reports', ter: 'TER Summary Dashboard', 'ter-performance': 'College and Department Performance', 'ter-faculty': 'Faculty Records', 'ter-manage': 'TER Manage Data', admin: 'Admin', users: 'Users', licensure: 'Licensure Dashboard', 'licensure-topnotchers': 'Topnotchers', 'licensure-manage': 'Manage Data', kpi: 'University KPI Dashboard', 'kpi-manage': 'Update KPI Data', finance: 'Financial Performance', 'finance-findings': 'Budget Findings', 'finance-annexes': 'Budget Line Items', publications: 'Scopus-Indexed Publications', 'publication-rankings': 'Department Rankings', 'faculty-rankings': 'Faculty Rankings', 'annual-report': 'Annual Reports', account: 'My account' };
+    const mobilePageNames = { home: 'Home', dashboard: 'Survey Dashboard', evaluate: 'Evaluate an Office', quality: 'Service Quality', reports: 'Reports', ter: 'Teaching Efficiency Rating Summary Dashboard', 'ter-performance': 'College and Department Performance', 'ter-faculty': 'Faculty Records', 'ter-manage': 'Teaching Efficiency Rating Manage Data', admin: 'Admin', users: 'Manage Users', licensure: 'Licensure Dashboard', 'licensure-topnotchers': 'Topnotchers', 'licensure-manage': 'Manage Data', kpi: 'University KPI Dashboard', 'kpi-manage': 'Update KPI Data', finance: 'Financial Performance', 'finance-findings': 'Budget Findings', 'finance-annexes': 'Budget Line Items', publications: 'Scopus-Indexed Publications', 'publications-dashboard': 'Publications Summary Dashboard', 'publications-manage': 'Manage Publication Data', 'publications-unpublished': 'Unpublished Publications', 'publication-rankings': 'Department Rankings', 'faculty-rankings': 'Faculty Rankings', 'annual-report': 'Annual Reports', account: 'My account' };
     function setMobileMenuOpen(open) {
       mobileMenu.hidden = !open;
       mobileNavToggle.setAttribute('aria-expanded', String(open));
+      if (open) {
+        const section = mobileMenu.querySelector('a[aria-current="page"]')?.closest('details');
+        if (section) section.open = true;
+      }
     }
     function positionMenu(menu, toggle) {
       const rect = toggle.getBoundingClientRect();
@@ -261,6 +288,19 @@
         const open = menu.hidden;
         menus.forEach(([otherMenu, otherToggle]) => setMenuOpen(otherMenu, otherToggle, false));
         setMenuOpen(menu, toggle, open);
+        if (open) menu.querySelector('a:not([hidden]), button:not([hidden])')?.focus();
+      });
+      menu.addEventListener('keydown', event => {
+        if (event.key !== 'Tab') return;
+        const items = [...menu.querySelectorAll('a:not([hidden]), button:not([hidden])')].filter(item => item.getClientRects().length);
+        if (event.shiftKey && document.activeElement === items[0]) {
+          event.preventDefault(); setMenuOpen(menu, toggle, false); toggle.focus();
+        } else if (!event.shiftKey && document.activeElement === items[items.length - 1]) {
+          const topItems = [...document.querySelectorAll('nav.tabs .inner > a, nav.tabs .inner > .nav-dropdown-toggle, #accountMenuToggle')].filter(item => !item.hidden && item.getClientRects().length);
+          const next = topItems[topItems.indexOf(toggle) + 1];
+          if (next) { event.preventDefault(); setMenuOpen(menu, toggle, false); next.focus(); }
+          else setTimeout(() => setMenuOpen(menu, toggle, false), 0);
+        }
       });
       menu.querySelectorAll('a[data-route]').forEach(link => link.addEventListener('click', () => setMenuOpen(menu, toggle, false)));
     });
@@ -284,8 +324,8 @@
       }
     });
     window.addEventListener('resize', () => {
-      menus.forEach(([menu, toggle]) => { if (window.innerWidth <= 1024) setMenuOpen(menu, toggle, false); else if (!menu.hidden) positionMenu(menu, toggle); });
-      if (window.innerWidth > 1024) setMobileMenuOpen(false);
+      menus.forEach(([menu, toggle]) => { if (window.innerWidth <= 1350) setMenuOpen(menu, toggle, false); else if (!menu.hidden) positionMenu(menu, toggle); });
+      if (window.innerWidth > 1350) setMobileMenuOpen(false);
     });
     window.addEventListener('scroll', () => menus.forEach(([menu, toggle]) => { if (!menu.hidden) positionMenu(menu, toggle); }), true);
     const view = document.getElementById('view');
@@ -327,8 +367,20 @@
         view.querySelector('#authPasscode').required = true;
         password.autocomplete = 'new-password';
         password.minLength = 12;
+        password.maxLength = 128;
+        password.setAttribute('aria-describedby', 'authPasswordHelp');
+        view.querySelector('#authPasswordHelp').hidden = false;
         view.querySelector('#authSubmit').textContent = 'Create admin account';
       }
+      view.querySelectorAll('[data-auth-password]').forEach(toggle => {
+        const label = toggle.getAttribute('aria-label').replace(/^Show /, '');
+        toggle.addEventListener('click', () => {
+          const input = view.querySelector('#' + toggle.dataset.authPassword);
+          const show = input.type === 'password';
+          input.type = show ? 'text' : 'password'; toggle.textContent = show ? 'Hide' : 'Show';
+          toggle.setAttribute('aria-pressed', String(show)); toggle.setAttribute('aria-label', (show ? 'Hide ' : 'Show ') + label);
+        });
+      });
       view.querySelector('#authForm').addEventListener('submit', async event => {
         event.preventDefault();
         const button = view.querySelector('#authSubmit');
@@ -361,24 +413,28 @@
       document.querySelector('nav.tabs').hidden = !currentUser;
       document.getElementById('accountActions').hidden = !currentUser;
       if (!currentUser) { renderAuth(); return; }
-      if (currentUser.role !== 'admin' && ['admin', 'licensure-manage', 'kpi-manage', 'users', 'ter', 'ter-performance', 'ter-faculty', 'ter-manage'].includes(name)) { location.hash = '#/home'; return; }
+      if (currentUser.role === 'viewer' && name === 'evaluate') { location.hash = '#/dashboard'; return; }
+      if (currentUser.role !== 'admin' && ['admin', 'licensure-manage', 'kpi-manage', 'publications-manage', 'publications-unpublished', 'users', 'directory-settings', 'ter', 'ter-performance', 'ter-faculty', 'ter-manage'].includes(name)) { location.hash = '#/home'; return; }
       document.querySelectorAll('a[data-route]').forEach(a => {
         const active = a.dataset.route === name;
         a.classList.toggle('active', active);
         if (active) a.setAttribute('aria-current', 'page');
         else a.removeAttribute('aria-current');
       });
-      surveyMenuToggle.classList.toggle('current', ['dashboard', 'evaluate', 'quality', 'reports', 'admin', 'users'].includes(name));
+      surveyMenuToggle.classList.toggle('current', ['dashboard', 'evaluate', 'quality', 'reports', 'admin'].includes(name));
       terMenuToggle.classList.toggle('current', ['ter', 'ter-performance', 'ter-faculty', 'ter-manage'].includes(name));
       licensureMenuToggle.classList.toggle('current', name.startsWith('licensure'));
       kpiMenuToggle.classList.toggle('current', name === 'kpi' || name === 'kpi-manage');
       financeMenuToggle.classList.toggle('current', name.startsWith('finance'));
-      publicationsMenuToggle.classList.toggle('current', ['publications', 'publication-rankings', 'faculty-rankings'].includes(name));
-      accountMenuToggle.classList.toggle('current', name === 'account');
+      publicationsMenuToggle.classList.toggle('current', ['publications-dashboard', 'publications', 'publications-manage', 'publications-unpublished', 'publication-rankings', 'faculty-rankings'].includes(name));
+      accountMenuToggle.classList.toggle('current', ['account', 'users', 'directory-settings'].includes(name));
       if (name === 'login') { location.hash = '#/home'; return; }
       if (name === 'home') {
         if (appReady) OME.clearCharts();
         view.replaceChildren(homeTemplate.content.cloneNode(true));
+        view.querySelectorAll('[data-home-admin]').forEach(link=>{link.hidden=currentUser.role!=='admin';});
+        if (currentUser.role === 'viewer') view.querySelectorAll('a[href="#/evaluate"]').forEach(link => { link.hidden = true; });
+        view.querySelector('#home-explore-button').onclick=()=>{const section=view.querySelector('.home-explore');section.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});section.focus({preventScroll:true});};
       } else if (appReady) {
         const fn = OME.views[name] || OME.views.home;
         OME.clearCharts();
@@ -400,7 +456,8 @@
         if (!authResponse.ok) throw new Error(auth.error || 'Account system is unavailable');
         currentUser = auth.user; setupRequired = auth.setupRequired; authChecked = true;
         if (!currentUser && location.hash !== '#/login') history.replaceState(null, '', location.pathname + location.search + '#/login');
-        document.querySelectorAll('[data-route="admin"], [data-route="licensure-manage"], [data-route="kpi-manage"], [data-route="users"]').forEach(link => { link.hidden = currentUser?.role !== 'admin'; });
+        document.querySelectorAll('[data-route="admin"], [data-route="licensure-manage"], [data-route="kpi-manage"], [data-route="publications-manage"], [data-route="publications-unpublished"], [data-route="users"]').forEach(link => { link.hidden = currentUser?.role !== 'admin'; });
+        document.querySelectorAll('[data-route="evaluate"]').forEach(link => { link.hidden = currentUser?.role === 'viewer'; });
         terMenuToggle.hidden = currentUser?.role !== 'admin';
         document.getElementById('mobileTerSection').hidden = currentUser?.role !== 'admin';
         document.getElementById('accountName').textContent = currentUser?.fullName || '';
@@ -410,16 +467,19 @@
         const response = await fetch('/api.php?action=bootstrap', { cache: 'no-store' });
         if (!response.ok) throw new Error('The server could not load the survey data.');
         window.OME_BOOTSTRAP = await response.json();
-        for (const src of ['js/core.js', 'js/survey.js', 'js/dashboard.js', 'js/reports.js', 'js/admin.js', 'js/licensure.js', 'js/kpi.js', 'js/finance.js', 'js/publications.js', 'js/annual-reader.js', 'js/annual-report.js', 'js/users.js', 'js/ter-pdf-parser.js', 'js/ter-import.js', 'js/ter-report.js', 'js/ter.js']) {
+        for (const src of ['js/core.js', 'js/survey.js', 'js/dashboard.js', 'js/reports.js', 'js/admin.js', 'js/licensure.js', 'js/kpi.js', 'js/finance.js', 'js/scopus-review.js', 'js/publications.js', 'js/annual-reader.js', 'js/annual-report.js', 'js/users.js', 'js/directory-settings.js', 'js/ter-pdf-parser.js', 'js/ter-import.js', 'js/ter-report.js', 'js/ter.js']) {
           try { await new Promise((resolve, reject) => {
             const script = document.createElement('script');
-            script.src = src + (src === 'js/survey.js' ? '?v=20261108-title-case-v7' : src === 'js/licensure.js' ? '?v=20261108-title-case-v2' : src === 'js/kpi.js' ? '?v=20261108-title-case-v8' : src === 'js/finance.js' ? '?v=20261108-title-case-v3' : src === 'js/publications.js' ? '?v=20261108-pub-edit-scope-v3' : src === 'js/annual-report.js' ? '?v=20261108-title-case-v2' : src.startsWith('js/ter') ? '?v=20261108-ter-detail-v66' : '?v=20261108-title-case-v3'); script.onload = resolve; script.onerror = () => reject(new Error('Could not load ' + src + '. Check that the file was uploaded to the correct folder.'));
+            script.src = src + (src === 'js/survey.js' ? '?v=20261108-title-case-v7' : src === 'js/users.js' || src === 'js/directory-settings.js' ? '?v=20261112-directory-settings-v5' : src === 'js/licensure.js' ? '?v=20261115-confirm-v1' : src === 'js/kpi.js' ? '?v=20261108-title-case-v8' : src === 'js/finance.js' ? '?v=20261108-title-case-v3' : src === 'js/publications.js' || src === 'js/scopus-review.js' ? '?v=20261115-compact-v4' : src === 'js/annual-reader.js' ? '?v=20261110-annual-reader-v2' : src === 'js/annual-report.js' ? '?v=20261115-confirm-v1' : src.startsWith('js/ter') ? '?v=20261115-confirm-v1' : '?v=20261108-title-case-v3'); script.onload = resolve; script.onerror = () => reject(new Error('Could not load ' + src + '. Check that the file was uploaded to the correct folder.'));
             document.body.append(script);
           }); } catch (error) {
             if (src !== 'js/publications.js') throw error;
             console.error(error);
             const unavailable = root => { root.innerHTML = '<div class="card" role="alert"><h2>Publications Unavailable</h2><p>The publications page could not be loaded. Please check that js/publications.js is uploaded to the website.</p></div>'; };
             OME.views.publications = unavailable;
+            OME.views['publications-dashboard'] = unavailable;
+            OME.views['publications-manage'] = unavailable;
+            OME.views['publications-unpublished'] = unavailable;
             OME.views['publication-rankings'] = unavailable;
             OME.views['faculty-rankings'] = unavailable;
           }
