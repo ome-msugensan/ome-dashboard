@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="css/directory-settings.css?v=20261112-design-v1">
   <link rel="stylesheet" href="css/motion.css?v=20261114-motion-v2">
   <link rel="stylesheet" href="css/confirm-dialog.css?v=20261115-confirm-v1">
-  <link rel="stylesheet" href="css/home.css?v=20261117-home-redesign-v1">
+  <link rel="stylesheet" href="css/home.css?v=20261118-home-cards-v1">
   <style>
     .account-actions { display: flex; align-items: stretch; min-width: 0; }
     .auth-wrap { display: grid; place-items: center; min-height: min(650px, 75vh); padding: 36px 16px; }
@@ -170,36 +170,14 @@
       </section>
 
       <section class="hp-wrap" id="hp-explore" aria-labelledby="hp-explore-title" tabindex="-1">
-        <div class="hp-head"><div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><h2 id="hp-explore-title">Explore OME</h2></div></div>
-        <div class="hp-chips" role="group" aria-label="Filter dashboards by category">
-          <button class="hp-chip" type="button" data-filter="all" aria-pressed="true">All</button>
-          <button class="hp-chip" type="button" data-filter="surveys" aria-pressed="false">Surveys</button>
-          <button class="hp-chip" type="button" data-filter="ter" aria-pressed="false" data-home-admin>Teaching Efficiency Rating</button>
-          <button class="hp-chip" type="button" data-filter="licensure" aria-pressed="false">Licensure</button>
-          <button class="hp-chip" type="button" data-filter="kpi" aria-pressed="false">University KPIs</button>
-          <button class="hp-chip" type="button" data-filter="finance" aria-pressed="false">Financial Performance</button>
-          <button class="hp-chip" type="button" data-filter="publications" aria-pressed="false">Publications</button>
-          <button class="hp-chip" type="button" data-filter="annual" aria-pressed="false">Annual Reports</button>
-        </div>
-        <div class="hp-tiles">
-          <a class="hp-tile" href="#/dashboard" data-category="surveys"><span class="hp-tile-art hp-maroon" aria-hidden="true"><svg width="96" height="80" viewBox="0 0 96 80"><rect x="6" y="40" width="16" height="36" rx="4" fill="#ffffff" opacity=".55"/><rect x="30" y="20" width="16" height="56" rx="4" fill="#ffffff"/><rect x="54" y="32" width="16" height="44" rx="4" fill="#ffffff" opacity=".75"/><rect x="78" y="8" width="16" height="68" rx="4" fill="#ffffff"/></svg></span><span><span class="hp-tile-title">Surveys</span><span class="hp-tile-kind">CSS and UTAUT</span></span></a>
-          <a class="hp-tile" href="#/ter" data-category="ter" data-home-admin><span class="hp-tile-art hp-gold" aria-hidden="true"><svg width="84" height="84" viewBox="0 0 84 84"><circle cx="42" cy="42" r="30" stroke="#4a0636" stroke-width="14" opacity=".35"/><path d="M42 12 A30 30 0 0 1 72 42" stroke="#4a0636" stroke-width="14" stroke-linecap="round"/></svg></span><span><span class="hp-tile-title">Teaching Efficiency Rating</span><span class="hp-tile-kind">Faculty evaluation</span></span></a>
-          <a class="hp-tile" href="#/licensure" data-category="licensure"><span class="hp-tile-art hp-blush" aria-hidden="true"><svg width="96" height="80" viewBox="0 0 96 80"><path d="M4 62 L26 40 L46 50 L70 18 L92 26" stroke="#7a0b58" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="70" cy="18" r="7" fill="#7a0b58"/></svg></span><span><span class="hp-tile-title">Licensure</span><span class="hp-tile-kind">Exam performance</span></span></a>
-          <a class="hp-tile" href="#/kpi" data-category="kpi"><span class="hp-tile-art hp-maroon" aria-hidden="true"><svg width="96" height="80" viewBox="0 0 96 80"><rect x="6" y="40" width="16" height="36" rx="4" fill="#ffd27a" opacity=".55"/><rect x="30" y="20" width="16" height="56" rx="4" fill="#ffd27a"/><rect x="54" y="32" width="16" height="44" rx="4" fill="#ffd27a" opacity=".75"/><rect x="78" y="8" width="16" height="68" rx="4" fill="#ffd27a"/></svg></span><span><span class="hp-tile-title">University KPIs</span><span class="hp-tile-kind">Key indicators</span></span></a>
-          <a class="hp-tile" href="#/finance" data-category="finance"><span class="hp-tile-art hp-gold" aria-hidden="true"><svg width="96" height="80" viewBox="0 0 96 80"><path d="M4 62 L26 40 L46 50 L70 18 L92 26" stroke="#4a0636" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="70" cy="18" r="7" fill="#4a0636"/></svg></span><span><span class="hp-tile-title">Financial Performance</span><span class="hp-tile-kind">Budget and spending</span></span></a>
-          <a class="hp-tile" href="#/publications-dashboard" data-category="publications"><span class="hp-tile-art hp-blush" aria-hidden="true"><svg width="80" height="88" viewBox="0 0 80 88"><rect x="10" y="4" width="60" height="80" rx="8" stroke="#7a0b58" stroke-width="6"/><path d="M24 28h32M24 44h32M24 60h20" stroke="#7a0b58" stroke-width="6" stroke-linecap="round"/></svg></span><span><span class="hp-tile-title">Publications</span><span class="hp-tile-kind">Research output</span></span></a>
-          <a class="hp-tile" href="#/annual-report" data-category="annual"><span class="hp-tile-art hp-maroon" aria-hidden="true"><svg width="80" height="88" viewBox="0 0 80 88"><rect x="10" y="4" width="60" height="80" rx="8" stroke="#ffffff" stroke-width="6"/><path d="M24 28h32M24 44h32M24 60h20" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/></svg></span><span><span class="hp-tile-title">Annual Reports</span><span class="hp-tile-kind">Yearly reports</span></span></a>
-        </div>
+        <div class="hp-head"><div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><h2 id="hp-explore-title">Explore OME</h2></div><div class="hp-head-side"><span class="hp-asof" id="hp-asof"></span><button class="hp-edit-small" type="button" id="hp-edit-asof">Edit date</button></div></div>
+        <div class="hp-banner" id="hp-banner" hidden><span><strong>Edit mode is on.</strong> Use the Edit buttons on the cards. Saved changes show to everyone.</span><button class="hp-edit-small" type="button" id="hp-reset">Reset to original values</button></div>
+        <div class="hp-cards" id="hp-cards"></div>
       </section>
 
-      <section class="hp-wrap" aria-labelledby="hp-highlights-title">
-        <div class="hp-head"><div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="1.8"/><path d="M21 16l-5-4-8 7"/></svg><h2 id="hp-highlights-title">Highlights</h2></div></div>
-        <div class="hp-highlights">
-          <a class="hp-highlight" href="#/finance"><img src="img/home-highlight-ribbon-cutting.jpg" width="1200" height="800" loading="lazy" style="object-position:42% 40%" alt="Ribbon cutting ceremony with university officials"><span><strong>Financial Performance</strong><small>Performance</small></span></a>
-          <figure class="hp-highlight"><img src="img/home-highlight-chancellor.jpg" width="1200" height="800" loading="lazy" style="object-position:38% 50%" alt="Smiling man in a white barong beside the MSU-GSC Office of the Chancellor sign"><figcaption><strong>Office of the Chancellor</strong><small>Campus</small></figcaption></figure>
-          <figure class="hp-highlight"><img src="img/home-highlight-awards.jpg" width="1200" height="800" loading="lazy" style="object-position:55% 50%" alt="Row of glass research and extension award trophies on a gold tablecloth"><figcaption><strong>Research and Extension Awards</strong><small>Awards</small></figcaption></figure>
-          <a class="hp-more" href="#/annual-report"><span class="hp-more-eyebrow">MORE FROM OME</span><span class="hp-more-title">Reports, updates and announcements</span><span class="hp-more-link">See all <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
-        </div>
+      <section class="hp-wrap" aria-labelledby="hp-posts-title">
+        <div class="hp-head"><div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="1.8"/><path d="M21 16l-5-4-8 7"/></svg><h2 id="hp-posts-title">Our posts</h2></div><button class="hp-edit-small" type="button" id="hp-edit-posts">Edit posts</button></div>
+        <div class="hp-posts" id="hp-posts"></div>
       </section>
 
       <section class="hp-wrap hp-cta-wrap" aria-labelledby="hp-cta-title">
@@ -225,7 +203,7 @@
           <nav class="hp-footer-col" aria-labelledby="hp-foot-more"><h3 id="hp-foot-more">More</h3><a href="#/finance">Financial Performance</a><a href="#/publications-dashboard">Publications</a><a href="#/annual-report">Annual Reports</a></nav>
           <div class="hp-footer-col"><h3>Contact</h3><a href="#/login" data-hp-guest>Sign in</a><a href="mailto:ome@msugensan.edu.ph">ome@msugensan.edu.ph</a><span>0968 894 6268</span><span>2nd Floor, Y Building<br>MSU – General Santos, Fatima<br>General Santos City</span></div>
         </div>
-        <div class="hp-footer-bottom"><div>© 2026 Office of Monitoring and Evaluation, Mindanao State University – General Santos</div></div>
+        <div class="hp-footer-bottom"><div><span>© 2026 Office of Monitoring and Evaluation, Mindanao State University – General Santos</span><span class="hp-mode" id="hp-mode" role="group" aria-label="Homepage mode" hidden><button type="button" data-mode="view" aria-pressed="true">View mode</button><button type="button" data-mode="edit" aria-pressed="false">Edit mode</button></span></div></div>
       </footer>
     </div>
   </template>
@@ -239,6 +217,7 @@
   </footer>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="js/home.js?v=20261118-home-cards-v1"></script>
   <script>
     if (window.Chart && window.matchMedia) {
       const chartMotionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -423,12 +402,7 @@
         explore.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
         explore.focus({ preventScroll: true });
       }));
-      const chips = [...root.querySelectorAll('.hp-chip')];
-      chips.forEach(chip => chip.addEventListener('click', () => {
-        const filter = chip.dataset.filter;
-        chips.forEach(other => other.setAttribute('aria-pressed', String(other === chip)));
-        root.querySelectorAll('.hp-tile').forEach(tile => { tile.hidden = (tile.hasAttribute('data-home-admin') && !isAdmin) || (filter !== 'all' && tile.dataset.category !== filter); });
-      }));
+      if (window.OMEHome) window.OMEHome.mount(root, { isAdmin });
     }
     function route() {
       const name = (location.hash.replace(/^#\//, '') || 'home').split('?')[0];
