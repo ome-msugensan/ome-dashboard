@@ -16,9 +16,9 @@
     publications: { publications: 55, authors: 93, departments: 19, series: [] },
     annual: { note: 'Annual reports will be posted here once they are ready.' },
     posts: [
-      { title: 'OME Branding', href: 'https://www.facebook.com/permalink.php?story_fbid=pfbid037kxBoTQV86tjaBnWy8yMtQQJMX9Hrskv1Sq1qAftTuSj46AuunLhunPApDJzQGRFl&id=61593058287231' },
-      { title: 'Top 5 Academic Departments with the highest number of Scopus-indexed publications in 2026', href: 'https://www.facebook.com/permalink.php?story_fbid=pfbid0jNLSLkkZK7oUPcYbuRuXNkAwiUYkFjuHr5cYToU2RhShHof3mE51EwphbRzESBiql&id=61593058287231' },
-      { title: 'Top 3 Offices with the highest Client Satisfaction Survey results', href: 'https://www.facebook.com/permalink.php?story_fbid=pfbid02rrLS8wAmDs5ENGEoat8qhT6mS35hfCoa7fwJdiPmonDUyayXhMKS8DMTqjtmAhpfl&id=61593058287231' }
+      { title: 'OME Branding', desc: 'The new look of the Office of Monitoring and Evaluation.', image: 'img/posts/ome-branding.jpg', href: 'https://www.facebook.com/share/p/18bG3j1skB/' },
+      { title: 'Top 5 Academic Departments in Scopus-indexed publications', desc: 'Departments with the highest number of Scopus-indexed publications in 2026.', image: 'img/posts/scopus-departments.jpg', href: 'https://www.facebook.com/share/p/19pkY31X4Q/' },
+      { title: 'Top 3 Offices in Client Satisfaction Survey', desc: 'The offices with the highest Client Satisfaction Survey results.', image: 'img/posts/top-offices-css.jpg', href: 'https://www.facebook.com/share/p/1FgwHW59wi/' }
     ]
   };
 
@@ -37,7 +37,7 @@
     if (!saved || typeof saved !== 'object') return out;
     for (const key of Object.keys(out)) {
       if (saved[key] === undefined || saved[key] === null) continue;
-      if (Array.isArray(out[key])) { if (Array.isArray(saved[key])) out[key] = saved[key]; }
+      if (Array.isArray(out[key])) { if (Array.isArray(saved[key])) out[key] = key === 'posts' ? saved[key].map((post, n) => Object.assign({ desc: '', image: (DEFAULTS.posts[n] || {}).image || '' }, post)) : saved[key]; }
       else if (typeof out[key] === 'object') out[key] = Object.assign(out[key], saved[key]);
       else out[key] = saved[key];
     }
@@ -143,14 +143,12 @@
         <p class="hp-card-text">${esc(d.annual.note)}</p>${more('#/annual-report', 'See more')}</article>`;
   }
 
-  function embedSrc(href, width) {
-    return `https://www.facebook.com/plugins/post.php?href=${encodeURIComponent(href)}&show_text=true&width=${width}`;
-  }
   function posts() {
     const box = root.querySelector('#hp-posts');
-    const width = Math.max(350, Math.min(500, Math.floor(box.clientWidth || 500)));
-    box.innerHTML = data.posts.length ? data.posts.map(post => `<figure class="hp-post"><figcaption>${esc(post.title)}</figcaption>
-        <iframe src="${esc(embedSrc(post.href, width))}" title="${esc(post.title || 'Facebook post')}" width="${width}" height="740" loading="lazy" scrolling="no" frameborder="0" allowfullscreen="true" allow="clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe></figure>`).join('')
+    box.innerHTML = data.posts.length ? data.posts.map(post => `<a class="hp-post" href="${esc(post.href)}" target="_blank" rel="noopener noreferrer">
+        <span class="hp-post-img">${post.image ? `<img src="${esc(post.image)}" alt="" loading="lazy">` : ''}</span>
+        <span class="hp-post-body"><span class="hp-post-title">${esc(post.title)}</span><span class="hp-post-desc">${esc(post.desc)}</span>
+        <span class="hp-post-cta">Read on Facebook ${arrow}</span></span></a>`).join('')
       : '<p class="hp-empty">No posts to show yet.</p>';
   }
 
@@ -251,35 +249,23 @@
     });
   }
 
-  function hrefFrom(text) {
-    const value = String(text || '').trim();
-    if (!value) return '';
-    const src = value.match(/src\s*=\s*["']([^"']+)["']/i);
-    const link = (src ? src[1] : value).replace(/&amp;/g, '&');
-    try {
-      const url = new URL(link);
-      if (url.pathname.includes('/plugins/')) return url.searchParams.get('href') || '';
-      return url.href;
-    } catch { return ''; }
-  }
-
   function editPosts() {
-    const rows = () => data.posts.map((post, index) => rowHtml(post, index)).join('');
-    const rowHtml = (post, index) => `<div class="hp-post-row" data-row><label>Title<input type="text" data-title value="${esc(post.title)}"></label>
-      <label>Facebook embed code or post link<textarea rows="2" data-href>${esc(post.href)}</textarea></label><button type="button" class="hp-btn hp-btn-outline" data-remove>Remove</button></div>`;
-    const el = dialog('Edit posts', `<p class="hp-dialog-hint">Paste the embed code from Facebook (Embed, then copy) or the post link. The post must be public. Up to 6 posts.</p><div data-rows>${rows()}</div><button type="button" class="hp-btn hp-btn-outline" data-add>Add a post</button>`, async dialogEl => {
+    const rowHtml = post => `<div class="hp-post-row" data-row data-image="${esc(post.image || '')}"><label>Title<input type="text" maxlength="100" data-title value="${esc(post.title)}"></label>
+      <label>Short description<textarea rows="2" maxlength="200" data-desc>${esc(post.desc)}</textarea></label>
+      <label>Facebook post link<input type="text" data-href value="${esc(post.href)}" placeholder="https://www.facebook.com/share/p/..."></label><button type="button" class="hp-btn hp-btn-outline" data-remove>Remove</button></div>`;
+    const el = dialog('Edit posts', `<p class="hp-dialog-hint">Each card links to its Facebook post. Up to 6 posts. The picture of an existing card stays the same.</p><div data-rows>${data.posts.map(rowHtml).join('')}</div><button type="button" class="hp-btn hp-btn-outline" data-add>Add a post</button>`, async dialogEl => {
       const next = clone(data);
       next.posts = [...dialogEl.querySelectorAll('[data-row]')].map(row => {
-        const href = hrefFrom(row.querySelector('[data-href]').value);
-        if (!href) throw new Error('Each post needs a valid Facebook embed code or link.');
-        return { title: row.querySelector('[data-title]').value.trim(), href };
+        const href = row.querySelector('[data-href]').value.trim();
+        if (!/^https:\/\/(www\.)?facebook\.com\//.test(href)) throw new Error('Each post needs a Facebook link starting with https://www.facebook.com/');
+        return { title: row.querySelector('[data-title]').value.trim(), desc: row.querySelector('[data-desc]').value.trim(), image: row.dataset.image || '', href };
       });
       await save(next);
     });
     el.addEventListener('click', event => {
       const holder = el.querySelector('[data-rows]');
       if (event.target.closest('[data-remove]')) event.target.closest('[data-row]').remove();
-      if (event.target.closest('[data-add]') && holder.children.length < 6) holder.insertAdjacentHTML('beforeend', rowHtml({ title: '', href: '' }));
+      if (event.target.closest('[data-add]') && holder.children.length < 6) holder.insertAdjacentHTML('beforeend', rowHtml({ title: '', desc: '', image: '', href: '' }));
     });
   }
 

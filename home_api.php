@@ -41,7 +41,9 @@ function home_clean(array $in): array {
         if (!is_array($post)) throw new InvalidArgumentException('Invalid post.');
         $href = is_string($post['href'] ?? null) ? trim($post['href']) : '';
         if (strlen($href) > 600 || !preg_match('#^https://(www\.)?facebook\.com/[A-Za-z0-9_./?=&%\-]+$#D', $href)) throw new InvalidArgumentException('Each post needs a public Facebook post link.');
-        $cleanPosts[] = ['title' => home_str($post['title'] ?? '', 100), 'href' => $href];
+        $image = is_string($post['image'] ?? null) ? trim($post['image']) : '';
+        if ($image !== '' && !preg_match('#^img/posts/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$#D', $image)) throw new InvalidArgumentException('Invalid post picture.');
+        $cleanPosts[] = ['title' => home_str($post['title'] ?? '', 100), 'desc' => home_str($post['desc'] ?? '', 200), 'image' => $image, 'href' => $href];
     }
     return [
         'asOf' => home_str($in['asOf'] ?? '', 40),
