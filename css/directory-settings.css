@@ -52,7 +52,6 @@
 .directory-dialog-footer .btn { min-height: 44px; }
 .directory-dialog :is(button, input, select):focus-visible, .directory-tab:focus-visible, .directory-table-wrap:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 @media (max-width: 600px) {
-  .directory-banner { background-image: none !important; }
   .directory-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .directory-tab { font-size: .85rem; padding: 9px 8px; }
   .directory-search { max-width: none; flex-basis: 100%; }

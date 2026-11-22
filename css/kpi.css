@@ -88,7 +88,6 @@
 .kpi-dialog :is(button, input, select, textarea):focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 @media (max-width: 1200px) and (min-width: 701px) { .kpi-scroll-hint { display: block; } }
 @media (max-width: 700px) {
-  main .section-head.kpi-page-head:first-child { background-image: none; }
   .kpi-page-head { min-height: 0; }
   .kpi-page-head > div, .kpi-head-action, .kpi-head-action .btn { width: 100%; min-width: 0; }
   .kpi-head-action .btn { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 46px; }

@@ -97,14 +97,15 @@
       </div></section>`;
   }
   function renderDashboard(root) {
+    O.writeFilters({ direction: state.direction });
     const groups = filtered();
     const shown = groups.reduce((sum, group) => sum + group.indicators.length, 0);
-    root.innerHTML = `${head('University KPI Monitoring', 'Compare the 2025 baseline with each year’s target and actual accomplishment.', state.data.canEdit ? '<a class="btn" href="#/kpi-manage">Update KPI data</a>' : '')}
-      ${summary()}
-      <section class="card kpi-filter-panel" aria-label="KPI filters"><div><span class="kpi-eyebrow">Explore the scorecard</span><h3>Find an Indicator</h3><p class="muted small">Targets and actuals appear as recorded; different KPIs use different units.</p></div>
-        <div class="kpi-filter-grid"><label>Strategic Direction<select id="kpi-direction-filter">${directionOptions()}</select></label>
+    root.innerHTML = `${head('University KPI Monitoring', 'Compare the 2025 baseline with each year’s target and actual accomplishment.', state.data.canEdit ? '<a class="btn" href="#/kpi-manage">Manage Data</a>' : '')}
+      <section class="ome-filter-panel" aria-label="KPI filters"><div><span class="kpi-eyebrow">Explore the scorecard</span><h3>Find an Indicator</h3><p class="muted small">Targets and actuals appear as recorded; different KPIs use different units.</p></div>
+        <div class="ome-filter-fields"><label>Strategic Direction<select id="kpi-direction-filter">${directionOptions()}</select></label>
           <label>Search KPI or Remarks<input id="kpi-search" type="search" value="${esc(state.search)}" placeholder="Search Indicators" autocomplete="off"></label></div>
-        <p class="kpi-result-count" role="status">Showing ${shown} of ${state.data.indicators.length} KPIs</p></section>
+        ${OMEUI.context(`Showing ${shown} of ${state.data.indicators.length} KPIs`, [state.data.directions.find(direction => String(direction.direction_id) === state.direction)?.title || 'All strategic directions', state.search ? `Search “${state.search.trim()}”` : ''])}</section>
+      ${summary()}
       <div class="kpi-directions">${groups.length ? groups.map(directionTable).join('') : '<div class="card kpi-empty">No KPIs match those filters. Try another direction or search term.</div>'}</div>
       <p class="kpi-source-note">Source: supplied OME University KPI monitoring tables and subsequent annual updates. Each actual appears in its own reporting-year column.</p>`;
     bindFilters(root, renderDashboard);
@@ -122,17 +123,17 @@
   }
   function renderManage(root) {
     if (!state.data.canEdit) {
-      root.innerHTML = `${head('Update University KPI Data', 'OME administrator access is required.')}<div class="card"><p>You do not have permission to edit University KPI records.</p><a class="btn" href="#/kpi">View dashboard</a></div>`;
+      root.innerHTML = `${head('Manage University KPI Data', 'OME administrator access is required.')}<div class="card"><p>You do not have permission to edit University KPI records.</p><a class="btn" href="#/kpi">View dashboard</a></div>`;
       return;
     }
     const groups = filtered();
     const shown = groups.reduce((sum, group) => sum + group.indicators.length, 0);
-    root.innerHTML = `${head('Update University KPI Data', 'Maintain KPI details and record each year’s target, actual, reporting date, and evidence.', '<button class="btn" id="kpi-add" type="button">Add KPI</button>')}${notice()}
-      ${summary()}
-      <section class="card kpi-filter-panel" aria-label="Find a KPI to edit"><div><span class="kpi-eyebrow">Data management</span><h3>Find a KPI Record</h3><p class="muted small">Open a KPI to edit a target and actual within its year. Add another year when the plan extends.</p></div>
-        <div class="kpi-filter-grid"><label>Strategic direction<select id="kpi-direction-filter">${directionOptions()}</select></label>
+    root.innerHTML = `${head('Manage University KPI Data', 'Maintain KPI details and record each year’s target, actual, reporting date, and evidence.', '<button class="btn" id="kpi-add" type="button">Add KPI</button>')}${notice()}
+      <section class="ome-filter-panel" aria-label="Find a KPI to edit"><div><span class="kpi-eyebrow">Data management</span><h3>Find a KPI Record</h3><p class="muted small">Open a KPI to edit a target and actual within its year. Add another year when the plan extends.</p></div>
+        <div class="ome-filter-fields"><label>Strategic direction<select id="kpi-direction-filter">${directionOptions()}</select></label>
           <label>Search KPI or Remarks<input id="kpi-search" type="search" value="${esc(state.search)}" placeholder="Search Indicators" autocomplete="off"></label></div>
-        <p class="kpi-result-count" role="status">Showing ${shown} of ${state.data.indicators.length} KPIs</p></section>
+        ${OMEUI.context(`Showing ${shown} of ${state.data.indicators.length} KPIs`, [state.data.directions.find(direction => String(direction.direction_id) === state.direction)?.title || 'All strategic directions', state.search ? `Search “${state.search.trim()}”` : ''])}</section>
+      ${summary()}
       <div class="kpi-manage-groups">${groups.length ? groups.map(manageGroup).join('') : '<div class="card kpi-empty">No KPI records match those filters.</div>'}</div>`;
     bindFilters(root, renderManage);
     root.querySelector('#kpi-add').onclick = () => indicatorDialog(root);
@@ -161,7 +162,7 @@
     const returnFocus = document.activeElement;
     const dialog = document.createElement('dialog');
     dialog.className = 'kpi-dialog';
-    dialog.innerHTML = `<form class="kpi-dialog-form"><header><h2>${esc(title)}</h2><button type="button" class="kpi-dialog-close" aria-label="Close dialog">×</button></header><div class="kpi-dialog-body">${body}<p class="kpi-dialog-error" role="alert" tabindex="-1" hidden></p></div><footer><button type="button" class="btn subtle kpi-dialog-cancel">Cancel</button><button type="submit" class="btn kpi-dialog-save">Save changes</button></footer></form>`;
+    dialog.innerHTML = `<form class="kpi-dialog-form" data-editor-form><header><h2>${esc(title)}</h2><button type="button" class="kpi-dialog-close" aria-label="Close dialog">×</button></header><div class="kpi-dialog-body">${body}<p class="kpi-dialog-error" role="alert" tabindex="-1" hidden></p></div><footer><button type="button" class="btn subtle kpi-dialog-cancel">Cancel</button><button type="submit" class="btn kpi-dialog-save">Save changes</button></footer></form>`;
     document.body.append(dialog);
     const close = () => dialog.close();
     dialog.querySelector('.kpi-dialog-close').onclick = close;
@@ -247,6 +248,9 @@
     try {
       await refresh();
       if (token !== loadToken || root !== document.getElementById('view') || location.hash.split('?')[0] !== '#/' + expectedRoute) return;
+      const linked = O.readFilters({ direction: '' }).direction;
+      state.direction = state.data.directions.some(direction => String(direction.direction_id) === linked) ? linked : '';
+      state.search = '';
       render(root);
     } catch (error) { if (token === loadToken && location.hash.split('?')[0] === '#/' + expectedRoute) errorPage(root, error); }
   }

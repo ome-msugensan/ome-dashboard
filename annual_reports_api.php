@@ -4,6 +4,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 require_once __DIR__ . '/private/auth.php';
+require_once __DIR__ . '/private/change_history.php';
 function ar_send(int $status, array $data): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE); exit; }
 try {
     $config = require __DIR__ . '/private/config.php';
@@ -27,8 +28,11 @@ try {
     if (!is_int($id) || $id < 0) ar_send(400, ['error' => 'Invalid report identifier.']);
     if ($action === 'delete') {
         if (!$id) ar_send(400, ['error' => 'Invalid report identifier.']);
+        $db->beginTransaction();
         $q = $db->prepare('DELETE FROM annual_reports WHERE id = ?'); $q->execute([$id]);
         if (!$q->rowCount()) ar_send(404, ['error' => 'Report not found.']);
+        ome_log_change($db, $user, 'annual-reports', 'delete-report', $id);
+        $db->commit();
         ar_send(200, ['ok' => true]);
     }
     if ($action !== 'save') ar_send(404, ['error' => 'Route not found.']);
@@ -40,6 +44,8 @@ try {
     if (!preg_match('/^[A-Za-z0-9_-]{10,200}$/D', $fileId)) ar_send(400, ['error' => 'Enter a valid Google Drive link.']);
     if ($type !== 'pdf') ar_send(400, ['error' => 'Only PDF reports can be added.']);
     if ($year !== null && (!is_int($year) || $year < 1900 || $year > 2100)) ar_send(400, ['error' => 'Enter a valid year between 1900 and 2100.']);
+    $db->beginTransaction();
+    $operation = $id ? 'edit-report' : 'add-report';
     if ($id) {
         $q=$db->prepare('SELECT drive_file_id FROM annual_reports WHERE id=?');$q->execute([$id]);$existing=$q->fetchColumn();
         if ($existing === false) ar_send(404, ['error'=>'Report not found.']);
@@ -47,9 +53,14 @@ try {
         $q = $db->prepare('UPDATE annual_reports SET title=?, report_year=? WHERE id=?'); $q->execute([$title, $year, $id]);
     } else {
         $q = $db->prepare('INSERT INTO annual_reports (title, report_year, file_type, drive_file_id) VALUES (?, ?, ?, ?)'); $q->execute([$title, $year, $type, $fileId]);
+        $id = (int) $db->lastInsertId();
     }
+    ome_log_change($db, $user, 'annual-reports', $operation, $id);
+    $db->commit();
     ar_send(200, ['ok' => true]);
 } catch (Throwable $error) {
+    if (isset($db) && $db->inTransaction()) $db->rollBack();
+    if ($error instanceof PDOException && str_contains($error->getMessage(), 'ome_change_history')) ar_send(503, ['error' => 'Install the change history database update before saving changes.']);
     error_log('Annual reports: ' . $error->getMessage());
     ar_send(500, ['error' => 'The annual reports library could not be loaded. Check that its database table is installed.']);
 }

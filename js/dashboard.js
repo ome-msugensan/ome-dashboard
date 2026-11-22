@@ -2,39 +2,64 @@
 (function () {
   'use strict';
   const O = window.OME;
-  const { Store, SQD, THEMES, summarize, band, groupBy, filterRows, periodsOf, periodKey, periodLabel, commentsWithThemes, fmt, esc } = O;
+  const { Store, SQD, THEMES, summarize, band, groupBy, filterRows, periodsOf, periodKey, periodLabel, countResponses, commentsWithThemes, fmt, esc } = O;
 
   const C = { brand: '#720455', gold: '#ffab00', grey: '#a8a2ad', good: '#1f7a4d', bad: '#b3261e', light: '#ecd3e4' };
   const charts = [];
   function chart(canvas, cfg) {
-    if (!window.Chart) { canvas.parentElement.innerHTML = '<p class="muted small">Charts need an internet connection (Chart.js loads from a CDN).</p>'; return; }
+    const card = canvas.parentElement.closest('.card');
+    const title = card?.querySelector('h3')?.textContent || 'Chart';
+    O.chartData(canvas, cfg.data, title);
+    if (!window.Chart) return;
     Chart.defaults.font.family = getComputedStyle(document.documentElement).fontFamily;
     Chart.defaults.color = '#5d6670';
     charts.push(new Chart(canvas, cfg));
   }
-  O.clearCharts = () => { while (charts.length) charts.pop().destroy(); };
+  function clearSurveyCharts() { while (charts.length) charts.pop().destroy(); }
+  O.addChartCleanup(clearSurveyCharts);
 
   // Shared filter state across Dashboard / Quality views.
-  const filters = { period: '', office: '', unit: '', type: '' };
+  const defaults = { period: '', office: '', unit: '', type: '' };
+  const filters = { ...defaults };
 
-  function filterBar(rows, onChange, extra) {
+  function filterBar(rows, onChange, advancedOpen) {
     const pt = Store.settings.periodType;
     const periods = periodsOf(rows, pt);
     const present = new Set(rows.map(r => r.office));
     const offices = Store.structure.map(s => s.office).filter(o => present.has(o)).concat([...present].filter(o => !Store.hierarchy[o]).sort());
     const types = [...new Set(rows.map(r => r.type))].sort();
+    if (!offices.includes(filters.office)) { filters.office = ''; filters.unit = ''; }
+    if (!periods.includes(filters.period)) filters.period = '';
+    if (!types.includes(filters.type)) filters.type = '';
+    if (!filters.office || !(Store.hierarchy[filters.office] || []).includes(filters.unit)) filters.unit = '';
+    O.writeFilters(filters);
     const wrap = document.createElement('div');
-    wrap.className = 'card filters no-print';
-    wrap.innerHTML = `
+    wrap.className = 'ome-filter-panel no-print';
+    wrap.innerHTML = `<div class="ome-filter-fields">
       <label>Reporting period<select data-f="period"><option value="">All periods</option>${periods.map(p => `<option value="${p}">${periodLabel(p)}</option>`).join('')}</select></label>
-      <label>Domain office<select data-f="office"><option value="">All domain offices</option>${offices.map(o => `<option>${esc(o)}</option>`).join('')}</select></label>
-      ${filters.office && (Store.hierarchy[filters.office] || []).length ? `<label>${Store.unitKind(filters.office) === 'department' ? 'Department' : 'Office'}<select data-f="unit"><option value="">All</option>${Store.hierarchy[filters.office].map(u => `<option>${esc(u)}</option>`).join('')}</select></label>` : ''}
+      <label>Domain office<select data-f="office"><option value="">All domain offices</option>${offices.map(o => `<option>${esc(o)}</option>`).join('')}</select></label></div>
+      ${OMEUI.moreFilters(`${filters.office && (Store.hierarchy[filters.office] || []).length ? `<label>${Store.unitKind(filters.office) === 'department' ? 'Department' : 'Office'}<select data-f="unit"><option value="">All</option>${Store.hierarchy[filters.office].map(u => `<option>${esc(u)}</option>`).join('')}</select></label>` : ''}
       <label>Client type<select data-f="type"><option value="">All client types</option>${types.map(o => `<option>${esc(o)}</option>`).join('')}</select></label>
-      <span class="muted small" style="margin-left:auto">${extra || ''}</span>`;
+      `, advancedOpen || Boolean(filters.unit || filters.type))}
+      ${Object.values(filters).some(Boolean) ? '<div class="ome-filter-actions"><button type="button" class="btn ghost" data-clear>Clear filters</button></div>' : ''}
+      ${OMEUI.context(`${fmt.num(countResponses(filterRows(rows, filters)))} matching responses`, [filters.period ? periodLabel(filters.period) : 'All periods', filters.office || 'All domain offices', filters.unit, filters.type])}`;
     wrap.querySelectorAll('select').forEach(s => {
       s.value = filters[s.dataset.f] || '';
       if (s.value !== filters[s.dataset.f]) filters[s.dataset.f] = '';
-      s.addEventListener('change', () => { filters[s.dataset.f] = s.value; if (s.dataset.f === 'office') filters.unit = ''; onChange(); });
+      s.addEventListener('change', () => {
+        const key = s.dataset.f;
+        filters[key] = s.value;
+        if (key === 'office') filters.unit = '';
+        const root = wrap.closest('#view');
+        onChange();
+        root?.querySelector(`[data-f="${key}"]`)?.focus({ preventScroll: true });
+      });
+    });
+    wrap.querySelector('[data-clear]')?.addEventListener('click', () => {
+      const root = wrap.closest('#view');
+      Object.assign(filters, defaults);
+      onChange();
+      root?.querySelector('[data-f="period"]')?.focus({ preventScroll: true });
     });
     return wrap;
   }
@@ -50,19 +75,21 @@
       const [office, period] = k.split('||');
       if ((filters.office && office !== filters.office) || (filters.period && period !== filters.period)) continue;
       served_n += served[k];
-      resp += rows.filter(r => r.office === office && periodKey(r.date, pt) === period).length;
+      resp += countResponses(rows.filter(r => r.office === office && periodKey(r.date, pt) === period));
     }
     return served_n ? { pct: resp / served_n * 100, resp, served: served_n } : null;
   }
 
   /* ------------------------------ Dashboard ------------------------------ */
   function dashboard(el) {
+    clearSurveyCharts();
     const all = Store.all();
+    const advancedOpen = el.querySelector('.ome-more-filters')?.open;
     el.innerHTML = '';
     const head = document.createElement('div');
     head.className = 'section-head';
-    head.innerHTML = `<div><h2>Client Satisfaction Dashboard</h2><p class="muted">How clients rate MSU-GenSan offices across the 11 service quality dimensions (SQD0–SQD10).</p></div>`;
-    el.append(head, filterBar(all, () => dashboard(el), `${fmt.num(all.length)} responses on record`));
+    head.innerHTML = `<div><span class="page-section-label">Client Satisfaction Survey</span><h2>Dashboard</h2><p class="muted">How clients rate MSU-GenSan offices across the 11 service quality dimensions (SQD0–SQD10).</p></div>`;
+    el.append(head, filterBar(all, () => dashboard(el), advancedOpen));
     const body = document.createElement('div');
     body.className = 'stack';
     el.append(body);
@@ -71,13 +98,13 @@
     const s = summarize(rows);
     const rr = responseRate(all);
     const b = band(s.css);
-    const officeStats = [...groupBy(rows, r => r.office)].map(([o, rs]) => ({ o, n: rs.length, ...summarize(rs) })).sort((a, b) => b.css - a.css);
+    const officeStats = [...groupBy(rows, r => r.office)].map(([o, rs]) => ({ o, ...summarize(rs) })).sort((a, b) => b.css - a.css);
 
     body.insertAdjacentHTML('beforeend', `<div class="grid kpis">
       ${kpi('Overall satisfaction rating', `${fmt.pct(s.css)}`, `<span class="pill ${b.cls}">${b.label}</span> &nbsp;weighted mean ${fmt.score(s.mean)} / 5`)}
       ${kpi('Satisfied clients', fmt.pct(s.satisfiedPct), 'Agree or strongly agree with SQD0')}
       ${kpi('Respondents', fmt.num(s.n), filters.period ? periodLabel(filters.period) : 'All periods')}
-      ${kpi('Response rate', rr ? fmt.pct(rr.pct) : '<small>Not tracked</small>', rr ? `${fmt.num(rr.resp)} of ${fmt.num(rr.served)} clients served` : 'Enter clients served in Admin')}
+      ${kpi('Response rate', rr ? fmt.pct(rr.pct) : '<small>Not tracked</small>', rr ? `${fmt.num(rr.resp)} of ${fmt.num(rr.served)} clients served` : 'Enter clients served in Manage Data')}
       ${kpi('Offices evaluated', fmt.num(officeStats.length), `Target: ${Store.settings.target}% CSS score`)}
     </div>`);
 
@@ -101,7 +128,7 @@
         labels: trend.map(t => periodLabel(t[0])),
         datasets: [
           { type: 'line', label: 'CSS score (%)', data: trend.map(t => { const v = summarize(t[1]).css; return v == null ? null : +v.toFixed(1); }), borderColor: C.brand, backgroundColor: C.brand, yAxisID: 'y', tension: .25, pointRadius: 4 },
-          { type: 'bar', label: 'Responses', data: trend.map(t => t[1].length), backgroundColor: C.light, yAxisID: 'y1' }
+          { type: 'bar', label: 'Responses', data: trend.map(t => countResponses(t[1])), backgroundColor: C.light, yAxisID: 'y1' }
         ]
       },
       options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
@@ -140,7 +167,7 @@
       const order = (Store.hierarchy[st.o] || []).concat([...byUnit.keys()].filter(u => !(Store.hierarchy[st.o] || []).includes(u)));
       const tmp = document.createElement('tbody');
       tmp.innerHTML = order.map(u => byUnit.has(u)
-        ? row(esc(u), { n: byUnit.get(u).length, ...summarize(byUnit.get(u)) }, 1, byUnit.get(u).length < Store.settings.minResponses)
+        ? row(esc(u), summarize(byUnit.get(u)), 1, countResponses(byUnit.get(u)) < Store.settings.minResponses)
         : `<tr style="color:#9aa3ad"><td style="padding-left:32px">${esc(u)}</td><td class="num">0</td><td class="num">–</td><td></td><td class="num">–</td><td><span class="pill neutral">No responses yet</span></td></tr>`).join('');
       [...tmp.children].reverse().forEach(r => { r.classList.add('sub'); tr.after(r); });
     });
@@ -170,12 +197,14 @@
   /* ------------------------- Service Quality Analysis ------------------------- */
   let activeTheme = '';
   function quality(el) {
+    clearSurveyCharts();
     const all = Store.all();
+    const advancedOpen = el.querySelector('.ome-more-filters')?.open;
     el.innerHTML = '';
     const head = document.createElement('div');
     head.className = 'section-head';
     head.innerHTML = `<div><h2>Service Quality Analysis</h2><p class="muted">Where clients are most and least satisfied, and what they say in their comments.</p></div>`;
-    el.append(head, filterBar(all, () => quality(el)));
+    el.append(head, filterBar(all, () => quality(el), advancedOpen));
     const body = document.createElement('div');
     body.className = 'stack';
     el.append(body);
@@ -251,7 +280,7 @@
   }
 
   O.views = O.views || {};
-  O.views.dashboard = dashboard;
-  O.views.quality = quality;
-  O.filters = filters;
+  const withFilters = render => root => { Object.assign(filters, O.readFilters(defaults)); render(root); };
+  O.views.dashboard = withFilters(dashboard);
+  O.views.quality = withFilters(quality);
 })();

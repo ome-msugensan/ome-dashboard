@@ -12,11 +12,15 @@
     const pt = Store.settings.periodType;
     const periods = periodsOf(all, pt);
     const offices = [...new Set(all.map(r => r.office))].sort();
+    if (!['css', 'office', 'compare'].includes(sel.kind)) sel.kind = 'css';
+    if (!periods.includes(sel.period)) sel.period = '';
+    if (!periods.includes(sel.compare)) sel.compare = '';
+    if (!offices.includes(sel.office)) sel.office = '';
     if (sel.kind === 'compare' && !sel.compare && periods.length > 1) { sel.period = periods[periods.length - 1]; sel.compare = periods[periods.length - 2]; }
 
     el.innerHTML = `
       <div class="section-head no-print"><div><h2>Reports</h2><p class="muted">Generate a report, then print it or save it as PDF.</p></div></div>
-      <div class="card filters no-print">
+      <div class="ome-filter-panel no-print"><div class="ome-filter-fields">
         <label>Report<select id="rKind">
           <option value="css">Client Satisfaction Survey (CSS) report</option>
           <option value="office">Office-level summary</option>
@@ -24,7 +28,7 @@
         <label>${sel.kind === 'compare' ? 'Current period' : 'Period'}<select id="rPeriod">${sel.kind === 'compare' ? '' : '<option value="">All periods</option>'}${periods.map(p => `<option value="${p}">${periodLabel(p)}</option>`).join('')}</select></label>
         ${sel.kind === 'compare' ? `<label>Compare with<select id="rCompare">${periods.map(p => `<option value="${p}">${periodLabel(p)}</option>`).join('')}</select></label>` : ''}
         <label>Office<select id="rOffice">${sel.kind === 'office' ? '' : '<option value="">All offices (university-wide)</option>'}${offices.map(o => `<option>${esc(o)}</option>`).join('')}</select></label>
-        <div class="btn-row" style="margin-left:auto"><button class="btn subtle" id="rCsv">Download CSV</button><button class="btn" id="rPrint">Print / Save as PDF</button></div>
+        </div><div class="ome-filter-actions"><button class="btn subtle" id="rCsv">Download CSV</button><button class="btn" id="rPrint">Print / Save as PDF</button></div>
       </div>
       <div id="doc" style="margin-top:16px"></div>`;
 
@@ -40,6 +44,7 @@
       if (kindChanged) { sel.period = ''; sel.compare = ''; if (sel.kind !== 'office') sel.office = ''; }
       render(el);
     }));
+    O.writeFilters({ ...sel, kind: sel.kind === 'css' ? '' : sel.kind });
     $('rPrint').onclick = () => window.print();
     $('rCsv').onclick = () => lastTable && downloadText(`css-${sel.kind}-${sel.period || 'all'}.csv`, toCSV(lastTable));
 
@@ -125,7 +130,7 @@
 
       <h3>VII. Findings and Action Plan</h3>
       ${findings.length ? findings.map(f => `<div style="margin-bottom:12px"><b>${esc(f.title)}</b> <span class="small muted">${esc(f.office || 'All offices')} · ${f.period ? periodLabel(f.period) : 'All periods'}</span>
-        <p style="white-space:pre-wrap;margin:4px 0">${esc(f.findings)}</p>${f.actions ? `<p style="white-space:pre-wrap;margin:4px 0"><b>Action plan:</b> ${esc(f.actions)}</p>` : ''}${f.fileName ? `<p class="small">Attachment: ${f.fileData ? `<a href="${f.fileData}" download="${esc(f.fileName)}">${esc(f.fileName)}</a>` : esc(f.fileName)}</p>` : ''}</div>`).join('')
+        <p style="white-space:pre-wrap;margin:4px 0">${esc(f.findings)}</p>${f.actions ? `<p style="white-space:pre-wrap;margin:4px 0"><b>Action plan:</b> ${esc(f.actions)}</p>` : ''}${f.fileName ? `<p class="small">Attachment: ${f.hasAttachment ? `<a href="/api.php?action=finding-file&amp;id=${encodeURIComponent(f.id)}">${esc(f.fileName)}</a>` : esc(f.fileName)}</p>` : ''}</div>`).join('')
         : '<p class="muted">No summarized findings uploaded for this office and period yet. Authorized personnel can add them under Admin → Findings.</p>'}
 
       <div class="sign"><div>Prepared by<br><span class="muted small">Office of Monitoring and Evaluation</span></div><div>Noted by<br><span class="muted small">&nbsp;</span></div></div>
@@ -159,5 +164,5 @@
   }
 
   O.views = O.views || {};
-  O.views.reports = render;
+  O.views.reports = root => { Object.assign(sel, O.readFilters({ kind: 'css', period: '', office: '', compare: '' })); render(root); };
 })();

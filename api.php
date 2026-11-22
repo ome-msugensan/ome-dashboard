@@ -91,9 +91,13 @@ function response_for_browser(array $row): array {
     ];
 }
 require_once __DIR__ . '/private/auth.php';
+require_once __DIR__ . '/private/change_history.php';
 require_once __DIR__ . '/private/organization_directory.php';
-function is_admin(PDO $db): bool { return (ome_current_user($db)['role'] ?? null) === 'admin'; }
-function require_admin(PDO $db): void { if (!is_admin($db)) reject(401, 'Please sign in as an administrator'); }
+function require_admin(PDO $db): array {
+    $user = ome_current_user($db);
+    if (($user['role'] ?? '') !== 'admin') reject(401, 'Please sign in as an administrator');
+    return $user;
+}
 function require_user(PDO $db): array {
     $user = ome_current_user($db);
     if ($user === null) reject(401, 'Please sign in to continue');
@@ -151,21 +155,6 @@ try {
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]
     );
     $db->exec("SET time_zone = '+00:00'");
-    $db->exec('DELETE FROM respondent_details WHERE created_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 3 YEAR)');
-    $metadata = json_decode(file_get_contents(__DIR__ . '/private/form.json'), true, 512, JSON_THROW_ON_ERROR);
-    $form = $metadata['form'];
-    $lists = $metadata['lists'];
-    $directory=ome_organization_directory($db);
-    foreach ($form['structure'] as &$structure) {
-        $originalOffice=$structure['office'];
-        [$structure['office']]=ome_organization_names($directory,$originalOffice);
-        if (($structure['label'] ?? '') === $originalOffice) $structure['label']=$structure['office'];
-        foreach ($structure['units'] as &$unit) [, $unit]=ome_organization_names($directory,$originalOffice,$unit);
-        unset($unit);
-        $structure['units']=array_values(array_unique($structure['units']));
-    }
-    unset($structure);
-    if (isset($lists['offices'])) $lists['offices']=array_values(array_unique(array_map(static fn($office)=>ome_organization_names($directory,$office)[0],$lists['offices'])));
     $action = $_GET['action'] ?? '';
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
@@ -174,44 +163,142 @@ try {
         $count = (int) $db->query('SELECT COUNT(*) FROM ome_users')->fetchColumn();
         send(200, ['user' => ome_public_user(ome_current_user($db)), 'setupRequired' => $count === 0]);
     }
+    if (in_array($action, ['bootstrap', 'submissions', 'import'], true)) {
+        $metadata = json_decode(file_get_contents(__DIR__ . '/private/form.json'), true, 512, JSON_THROW_ON_ERROR);
+        $form = $metadata['form'];
+        $lists = $metadata['lists'];
+        $directory=ome_organization_directory($db);
+        foreach ($form['structure'] as &$structure) {
+            $originalOffice=$structure['office'];
+            [$structure['office']]=ome_organization_names($directory,$originalOffice);
+            if (($structure['label'] ?? '') === $originalOffice) $structure['label']=$structure['office'];
+            foreach ($structure['units'] as &$unit) [, $unit]=ome_organization_names($directory,$originalOffice,$unit);
+            unset($unit);
+            $structure['units']=array_values(array_unique($structure['units']));
+        }
+        unset($structure);
+        if (isset($lists['offices'])) $lists['offices']=array_values(array_unique(array_map(static fn($office)=>ome_organization_names($directory,$office)[0],$lists['offices'])));
+    }
     if ($method === 'GET' && $action === 'bootstrap') {
         $user = require_user($db);
-        $base = []; $submissions = [];
-        foreach ($db->query('SELECT * FROM responses ORDER BY response_date, id') as $row) {
-            $value = response_for_browser($row);
-            [$value['office'],$value['unit']]=ome_organization_names($directory,$value['office'],$value['unit']);
-            if ($row['source'] === 'web') $submissions[] = $value; else $base[] = $value;
-        }
-        $saved = $db->query('SELECT settings_json, import_meta_json FROM site_settings WHERE singleton = 1')->fetch();
-        $served = [];
-        foreach ($db->query('SELECT office, period, clients FROM clients_served') as $row) { [$office]=ome_organization_names($directory,$row['office']); $key=$office.'||'.$row['period']; $served[$key]=($served[$key] ?? 0)+(int)$row['clients']; }
-        $findings = [];
-        foreach ($db->query('SELECT id,title,office,period,findings,actions,file_name,file_data,DATE_FORMAT(added, \'%Y-%m-%d\') AS added FROM findings ORDER BY added DESC') as $row) {
-            $findings[] = [
-                'id' => $row['id'], 'title' => $row['title'], 'office' => ome_organization_names($directory,$row['office'])[0], 'period' => $row['period'],
-                'findings' => $row['findings'], 'actions' => $row['actions'], 'fileName' => $row['file_name'],
-                'fileData' => $row['file_data'], 'added' => $row['added']
-            ];
-        }
-        send(200, [
-            'form' => $form, 'lists' => $lists, 'baseRows' => $base, 'submissions' => $submissions,
-            'settings' => json_decode($saved['settings_json'] ?? '{}', true) ?: [],
-            'importMeta' => json_decode($saved['import_meta_json'] ?? '{}', true) ?: [],
-            'served' => $served, 'findings' => $findings, 'authenticated' => $user['role'] === 'admin',
+        $scope = $_GET['scope'] ?? 'legacy';
+        if (!in_array($scope, ['legacy', 'form', 'dashboard', 'quality', 'rows', 'admin'], true)) reject(400, 'Unknown survey section');
+        if ($scope === 'admin' && $user['role'] !== 'admin') reject(403, 'Administrator access required');
+        $result = [
+            'form' => $form, 'lists' => $lists, 'authenticated' => $user['role'] === 'admin',
             'user' => ome_public_user($user)
-        ]);
+        ];
+        if ($scope === 'form') send(200, $result);
+
+        $saved = $db->query('SELECT settings_json, import_meta_json FROM site_settings WHERE singleton = 1')->fetch();
+        $result['settings'] = json_decode($saved['settings_json'] ?? '{}', true) ?: [];
+        if ($scope !== 'quality') {
+            $result['served'] = [];
+            foreach ($db->query('SELECT office, period, clients FROM clients_served') as $row) {
+                [$office] = ome_organization_names($directory, $row['office']);
+                $key = $office . '||' . $row['period'];
+                $result['served'][$key] = ($result['served'][$key] ?? 0) + (int) $row['clients'];
+            }
+        }
+        if ($scope === 'dashboard') {
+            $groups = [];
+            $sql = "SELECT DATE_FORMAT(response_date,'%Y-%m-01') AS period, BINARY office AS office, BINARY unit AS unit,
+                           BINARY client_type AS client_type, sqd, COUNT(*) AS total
+                    FROM responses GROUP BY period, BINARY office, BINARY unit, BINARY client_type, sqd ORDER BY period";
+            foreach ($db->query($sql) as $row) {
+                [$office, $unit] = ome_organization_names($directory, $row['office'], $row['unit']);
+                $key = json_encode([$row['period'], $office, $unit, $row['client_type']], JSON_THROW_ON_ERROR);
+                if (!isset($groups[$key])) {
+                    $groups[$key] = ['date' => $row['period'], 'office' => $office, 'unit' => $unit, 'type' => $row['client_type'],
+                        'count' => 0, 'ratings' => array_fill(0, 11, array_fill(0, 6, 0))];
+                }
+                $count = (int) $row['total'];
+                $groups[$key]['count'] += $count;
+                foreach (str_split($row['sqd']) as $i => $value) $groups[$key]['ratings'][$i][(int) $value] += $count;
+            }
+            $result['groups'] = array_values($groups);
+            send(200, $result);
+        }
+        if ($scope === 'admin') {
+            $result['counts'] = ['base' => 0, 'submissions' => 0];
+            $result['offices'] = [];
+            foreach ($db->query('SELECT BINARY office AS office, source, COUNT(*) AS total FROM responses GROUP BY BINARY office, source') as $row) {
+                $result['counts'][$row['source'] === 'web' ? 'submissions' : 'base'] += (int) $row['total'];
+                $result['offices'][] = ome_organization_names($directory, $row['office'])[0];
+            }
+            $result['offices'] = array_values(array_unique($result['offices']));
+        } else {
+            $result['baseRows'] = [];
+            $result['submissions'] = [];
+            foreach ($db->query('SELECT * FROM responses ORDER BY response_date, id') as $row) {
+                $value = response_for_browser($row);
+                [$value['office'], $value['unit']] = ome_organization_names($directory, $value['office'], $value['unit']);
+                $result[$row['source'] === 'web' ? 'submissions' : 'baseRows'][] = $value;
+            }
+        }
+        if ($scope !== 'quality') {
+            $result['importMeta'] = json_decode($saved['import_meta_json'] ?? '{}', true) ?: [];
+            $result['findings'] = [];
+            $attachment = $scope === 'legacy' ? 'file_data' : "COALESCE(OCTET_LENGTH(file_data),0) > 0";
+            foreach ($db->query("SELECT id,title,office,period,findings,actions,file_name,$attachment AS attachment,DATE_FORMAT(added,'%Y-%m-%d') AS added FROM findings ORDER BY added DESC") as $row) {
+                $result['findings'][] = [
+                    'id' => $row['id'], 'title' => $row['title'], 'office' => ome_organization_names($directory, $row['office'])[0],
+                    'period' => $row['period'], 'findings' => $row['findings'], 'actions' => $row['actions'],
+                    'fileName' => $row['file_name'], 'hasAttachment' => (bool) $row['attachment'], 'added' => $row['added']
+                ] + ($scope === 'legacy' ? ['fileData' => $row['attachment']] : []);
+            }
+        }
+        send(200, $result);
+    }
+    if ($method === 'GET' && $action === 'finding-file') {
+        require_user($db);
+        $statement = $db->prepare('SELECT file_name, file_data FROM findings WHERE id = ?');
+        $statement->execute([clean_text($_GET['id'] ?? '', 100)]);
+        $row = $statement->fetch();
+        if (!$row || !preg_match('~^data:application/[a-z.\-]+;base64,([A-Za-z0-9+/=]+)$~i', $row['file_data'] ?? '', $match)) reject(404, 'Attachment not found');
+        $file = base64_decode($match[1], true);
+        if ($file === false) reject(404, 'Attachment not found');
+        header('Content-Type: application/octet-stream');
+        header("Content-Disposition: attachment; filename*=UTF-8''" . rawurlencode($row['file_name'] ?: 'attachment'));
+        echo $file;
+        exit;
+    }
+    if ($method === 'GET' && in_array($action, ['survey-validation', 'site-submissions'], true)) {
+        require_admin($db);
+        $directory = ome_organization_directory($db);
+        $rows = [];
+        if ($action === 'survey-validation') {
+            foreach ($db->query('SELECT response_date, office, unit, sqd, cc1, routed FROM responses ORDER BY response_date, id') as $row) {
+                [$office, $unit] = ome_organization_names($directory, $row['office'], $row['unit']);
+                $rows[] = ['date' => $row['response_date'], 'office' => $office, 'unit' => $unit,
+                    'sqd' => array_map('intval', str_split($row['sqd'])), 'cc1' => (int) $row['cc1'], 'routed' => (bool) $row['routed']];
+            }
+        } else {
+            foreach ($db->query("SELECT * FROM responses WHERE source = 'web' ORDER BY response_date, id") as $row) {
+                $value = response_for_browser($row);
+                [$value['office'], $value['unit']] = ome_organization_names($directory, $value['office'], $value['unit']);
+                $rows[] = $value;
+            }
+        }
+        send(200, ['rows' => $rows]);
     }
     if ($method === 'GET' && $action === 'respondents') {
         require_admin($db);
         $key = encryption_key($config);
+        $db->exec('DELETE FROM respondent_details WHERE created_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 3 YEAR)');
         $records = [];
-        foreach ($db->query("SELECT r.id, r.response_date, r.office, r.unit, r.service, d.encrypted_data FROM respondent_details d JOIN responses r ON r.id = d.response_id WHERE r.source = 'web' ORDER BY r.created_at DESC, r.id DESC") as $row) {
+        $paged = isset($_GET['offset']);
+        $offset = max(0, min(2147483600, (int) ($_GET['offset'] ?? 0)));
+        $from = "FROM respondent_details d JOIN responses r ON r.id = d.response_id WHERE r.source = 'web'";
+        $total = $paged ? (int) $db->query("SELECT COUNT(*) $from")->fetchColumn() : null;
+        $limit = $paged ? ' LIMIT 50 OFFSET ' . $offset : '';
+        foreach ($db->query("SELECT r.id, r.response_date, r.office, r.unit, r.service, d.encrypted_data $from ORDER BY r.created_at DESC, r.id DESC$limit") as $row) {
             $records[] = array_merge([
                 'id' => $row['id'], 'date' => $row['response_date'], 'office' => $row['office'],
                 'unit' => $row['unit'], 'service' => $row['service']
             ], decrypt_details($row['encrypted_data'], $key));
         }
-        send(200, ['respondents' => $records]);
+        send(200, ['respondents' => $records, 'total' => $total ?? count($records), 'offset' => $offset]);
     }
 
     if ($method === 'POST' && ($_SERVER['HTTP_ORIGIN'] ?? '') !== rtrim((string) ($config['app_origin'] ?? ''), '/')) reject(403, 'Request origin is not allowed');
@@ -311,6 +398,7 @@ try {
         send(201, ['ok' => true]);
     }
     if ($method === 'POST' && $action === 'submissions') {
+        $db->exec('DELETE FROM respondent_details WHERE created_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 3 YEAR)');
         $submissionUser = require_user($db);
         if ($submissionUser['role'] === 'viewer') reject(403, 'View-only accounts cannot submit surveys');
         $input = body();
@@ -338,7 +426,7 @@ try {
         send(201, ['id' => $row['id']]);
     }
 
-    require_admin($db);
+    $admin = require_admin($db);
     if ($method === 'POST' && $action === 'import') {
         $input = body(15000000);
         $rows = $input['rows'] ?? null;
@@ -355,6 +443,7 @@ try {
             ome_sync_organization_references($db,'survey');
             $meta = ['source' => clean_text($input['source'] ?? 'CSV import', 250), 'importedAt' => gmdate('c'), 'rows' => count($rows)];
             $db->prepare('UPDATE site_settings SET import_meta_json = ? WHERE singleton = 1')->execute([json_encode($meta, JSON_UNESCAPED_UNICODE)]);
+            ome_log_change($db, $admin, 'surveys', 'import-responses');
             $db->commit();
         } catch (Throwable $e) { $db->rollBack(); throw $e; }
         send(200, ['imported' => count($rows)]);
@@ -370,11 +459,17 @@ try {
         $aliases = [];
         foreach ($s['aliases'] as $key => $value) if (clean_text((string) $key, 250) !== '' && clean_text($value, 250) !== '') $aliases[clean_text((string) $key, 250)] = clean_text($value, 250);
         $settings = ['periodType' => $s['periodType'], 'target' => (float) $s['target'], 'minResponses' => $s['minResponses'], 'bands' => $bands, 'aliases' => (object) $aliases];
+        $db->beginTransaction();
         $db->prepare('UPDATE site_settings SET settings_json = ? WHERE singleton = 1')->execute([json_encode($settings, JSON_UNESCAPED_UNICODE)]);
+        ome_log_change($db, $admin, 'surveys', 'edit-settings');
+        $db->commit();
         send(200, ['ok' => true]);
     }
     if ($action === 'reset-settings' && $method === 'POST') {
+        $db->beginTransaction();
         $db->exec("UPDATE site_settings SET settings_json = '{}' WHERE singleton = 1");
+        ome_log_change($db, $admin, 'surveys', 'reset-settings');
+        $db->commit();
         send(200, ['ok' => true]);
     }
     if ($method === 'POST' && $action === 'served') {
@@ -382,8 +477,11 @@ try {
         $office = clean_text($input['office'] ?? '', 250); $period = clean_text($input['period'] ?? '', 20);
         $clients = $input['clients'] ?? null;
         if ($office === '' || !preg_match('/^\d{4}(-Q[1-4]|-\d{2})?$/', $period) || !is_int($clients) || $clients < 0 || $clients > 1000000000) reject(400, 'Invalid clients-served count');
+        $db->beginTransaction();
         if ($clients === 0) $db->prepare('DELETE FROM clients_served WHERE office = ? AND period = ?')->execute([$office, $period]);
         else $db->prepare('INSERT INTO clients_served (office,period,clients) VALUES (?,?,?) ON DUPLICATE KEY UPDATE clients = VALUES(clients)')->execute([$office, $period, $clients]);
+        ome_log_change($db, $admin, 'surveys', 'edit-clients-served', $period);
+        $db->commit();
         send(200, ['ok' => true]);
     }
     if ($method === 'POST' && $action === 'findings') {
@@ -396,19 +494,28 @@ try {
         if ($filename !== '' && !preg_match('/\.(pdf|doc|docx|xls|xlsx)$/i', $filename)) reject(400, 'Unsupported attachment type');
         if ($fileData !== '' && (!preg_match('~^data:(application/pdf|application/(vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet)|msword|vnd\.ms-excel|octet-stream));base64,[A-Za-z0-9+/=]+$~', $fileData) || strlen($fileData) > 1400000)) reject(400, 'Invalid attachment');
         $id = 'f' . bin2hex(random_bytes(10));
+        $db->beginTransaction();
         $db->prepare('INSERT INTO findings (id,title,office,period,findings,actions,file_name,file_data) VALUES (?,?,?,?,?,?,?,?)')->execute([$id, $title, clean_text($input['office'] ?? '', 250), clean_text($input['period'] ?? '', 20), $summary, clean_text($input['actions'] ?? '', 10000), $filename, $fileData]);
+        ome_log_change($db, $admin, 'surveys', 'add-finding', $id);
+        $db->commit();
         send(201, ['id' => $id]);
     }
     if ($method === 'POST' && $action === 'delete-finding') {
         $id = $_GET['id'] ?? '';
         if (!is_string($id) || !preg_match('/^[a-zA-Z0-9]+$/', $id)) reject(400, 'Invalid finding');
-        $db->prepare('DELETE FROM findings WHERE id = ?')->execute([$id]);
+        $db->beginTransaction();
+        $remove = $db->prepare('DELETE FROM findings WHERE id = ?');
+        $remove->execute([$id]);
+        if ($remove->rowCount()) ome_log_change($db, $admin, 'surveys', 'delete-finding', $id);
+        $db->commit();
         send(200, ['ok' => true]);
     }
     reject(404, 'API route not found');
 } catch (ApiError $e) {
     send($e->getCode(), ['error' => $e->getMessage()]);
 } catch (PDOException $e) {
+    if (isset($db) && $db->inTransaction()) $db->rollBack();
+    if ($e->getCode() === '42S02' && str_contains($e->getMessage(), 'ome_change_history')) send(503, ['error' => 'Install the change history database update before saving changes.']);
     error_log('OME database error: ' . $e->getMessage());
     if ($e->getCode() === '42S02' && (str_contains($e->getMessage(), 'ome_users') || str_contains($e->getMessage(), 'user_sessions') || str_contains($e->getMessage(), 'ome_auth_setup_lock'))) {
         send(503, ['error' => 'Account tables are missing. Import db/auth_schema.sql into the OME database.']);

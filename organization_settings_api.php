@@ -2,6 +2,7 @@
 declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff');
 require_once __DIR__.'/private/auth.php';
+require_once __DIR__.'/private/change_history.php';
 require_once __DIR__.'/private/organization_directory.php';
 function directory_reply(int $status,array $data): never { http_response_code($status); echo json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE); exit; }
 try {
@@ -56,6 +57,7 @@ try {
       $newAuthor=$old['author_name']===$reverse ? $last.', '.$first : $first.' '.$last;
       $write->execute([$newAuthor,$org['college'],$org['department'],$collegeId,$departmentId,$rowId]);
     }
+    ome_log_change($db, $user, 'directory', 'edit-faculty-affiliations', $id);
     $db->commit(); directory_reply(200,['ok'=>true,'faculty_updated'=>count($faculty),'publications_updated'=>count($publications)]);
   }
   $type=$input['type']??''; if (!in_array($type,['college','department'],true)) directory_reply(400,['error'=>'Invalid directory entry.']);
@@ -64,6 +66,7 @@ try {
   $kind=$input['kind']??''; $allowed=$type==='college'?['college','institute','office']:['department','laboratory']; if (!in_array($kind,$allowed,true)) directory_reply(400,['error'=>'Select a valid type.']);
   $collegeId=$input['college_id']??0; if ($type==='department' && (!is_int($collegeId)||$collegeId<1)) directory_reply(400,['error'=>'Select a college or institute.']);
   $db->beginTransaction();
+  $operation = ($id ? 'edit-' : 'add-') . $type;
   if ($type==='college') {
     $q=$db->prepare('SELECT id FROM ome_colleges WHERE name=? AND id<>? UNION ALL SELECT college_id FROM ome_college_aliases WHERE alias=? AND college_id<>?'); $q->execute([$name,$id,$name,$id]); if ($q->fetch()) { $db->rollBack(); directory_reply(409,['error'=>'That name is already used by another college or alias.']); }
     if ($id) { $q=$db->prepare('SELECT name FROM ome_colleges WHERE id=? FOR UPDATE'); $q->execute([$id]); $old=$q->fetchColumn(); if ($old===false) { $db->rollBack(); directory_reply(404,['error'=>'College not found.']); } $q=$db->prepare('INSERT IGNORE INTO ome_college_aliases (alias,college_id) VALUES (?,?)'); $q->execute([$old,$id]); $q=$db->prepare('UPDATE ome_colleges SET name=?,kind=? WHERE id=?'); $q->execute([$name,$kind,$id]); }
@@ -72,7 +75,8 @@ try {
     $q=$db->prepare('SELECT id FROM ome_colleges WHERE id=? AND active=1'); $q->execute([$collegeId]); if (!$q->fetch()) { $db->rollBack(); directory_reply(400,['error'=>'Select an existing college or institute.']); }
     $q=$db->prepare('SELECT id FROM ome_departments WHERE college_id=? AND name=? AND id<>? UNION ALL SELECT department_id FROM ome_department_aliases WHERE college_id=? AND alias=? AND department_id<>?'); $q->execute([$collegeId,$name,$id,$collegeId,$name,$id]); if ($q->fetch()) { $db->rollBack(); directory_reply(409,['error'=>'That department or alias already exists under this college.']); }
     if ($id) { $q=$db->prepare('SELECT name,college_id FROM ome_departments WHERE id=? FOR UPDATE'); $q->execute([$id]); $old=$q->fetch(); if (!$old) { $db->rollBack(); directory_reply(404,['error'=>'Department not found.']); } if ((int)$old['college_id']!==$collegeId) { $db->rollBack(); directory_reply(400,['error'=>'Moving an existing department between colleges requires a data review.']); } $q=$db->prepare('INSERT IGNORE INTO ome_department_aliases (college_id,alias,department_id) VALUES (?,?,?)'); $q->execute([$collegeId,$old['name'],$id]); $q=$db->prepare('UPDATE ome_departments SET name=?,kind=? WHERE id=?'); $q->execute([$name,$kind,$id]); }
-    else { $q=$db->prepare('INSERT INTO ome_departments (college_id,name,kind) VALUES (?,?,?)'); $q->execute([$collegeId,$name,$kind]); }
+    else { $q=$db->prepare('INSERT INTO ome_departments (college_id,name,kind) VALUES (?,?,?)'); $q->execute([$collegeId,$name,$kind]); $id=(int)$db->lastInsertId(); }
   }
+  ome_log_change($db, $user, 'directory', $operation, $id);
   $db->commit(); directory_reply(200,['ok'=>true]);
 } catch (DomainException $e) { if (isset($db) && $db->inTransaction()) $db->rollBack(); directory_reply(409,['error'=>$e->getMessage()]); } catch (Throwable $e) { if (isset($db) && $db->inTransaction()) $db->rollBack(); error_log('Directory settings: '.$e->getMessage()); directory_reply(500,['error'=>'Unable to save directory settings. Check that the organization database migration is installed.']); }

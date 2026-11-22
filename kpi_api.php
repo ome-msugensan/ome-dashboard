@@ -8,6 +8,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 require_once __DIR__ . '/private/auth.php';
+require_once __DIR__ . '/private/change_history.php';
 
 final class KpiError extends RuntimeException {
     public function __construct(int $status, string $message) { parent::__construct($message, $status); }
@@ -94,11 +95,14 @@ try {
         $id = kpi_id($input['direction_id'] ?? null, 1);
         $title = kpi_text($input['title'] ?? null, 255);
         if ($title === '') kpi_fail(400, 'Enter a strategic direction title');
+        $db->beginTransaction();
         $q = $db->prepare('UPDATE university_kpi_directions SET title = ? WHERE direction_id = ?');
         $q->execute([$title, $id]);
         $exists = $db->prepare('SELECT 1 FROM university_kpi_directions WHERE direction_id = ?');
         $exists->execute([$id]);
         if (!$exists->fetchColumn()) kpi_fail(404, 'Strategic direction not found');
+        ome_log_change($db, $user, 'university-kpi', 'edit-direction', $id);
+        $db->commit();
         kpi_send(200, ['ok' => true, 'direction_id' => $id]);
     }
 
@@ -117,6 +121,8 @@ try {
         if ($values['indicator_name'] === '') kpi_fail(400, 'Enter a KPI name');
         $sortOrder = kpi_id($input['sort_order'] ?? 0);
         $columns = array_keys($fields);
+        $db->beginTransaction();
+        $operation = $id ? 'edit-indicator' : 'add-indicator';
         if ($id > 0) {
             $q = $db->prepare('SELECT 1 FROM university_kpi_indicators WHERE indicator_id = ?');
             $q->execute([$id]);
@@ -134,6 +140,8 @@ try {
             $q->execute([$directionId, ...array_values($values), ...array_fill(0, count($legacyColumns), ''), $sortOrder, (int) $user['id']]);
             $id = (int) $db->lastInsertId();
         }
+        ome_log_change($db, $user, 'university-kpi', $operation, $id);
+        $db->commit();
         kpi_send(200, ['ok' => true, 'indicator_id' => $id]);
     }
     if ($action === 'save-year') {
@@ -159,6 +167,7 @@ try {
                 $q = $db->prepare($legacy);
                 $q->execute($year === 2026 ? [$target, $actual, $asOf, $id] : [$target, $id]);
             }
+            ome_log_change($db, $user, 'university-kpi', 'save-year', $id . ' / ' . $year);
             $db->commit();
         } catch (Throwable $e) {
             $db->rollBack();
@@ -168,8 +177,11 @@ try {
     }
     kpi_fail(404, 'KPI route not found');
 } catch (KpiError $e) {
+    if (isset($db) && $db->inTransaction()) $db->rollBack();
     kpi_send($e->getCode(), ['error' => $e->getMessage()]);
 } catch (PDOException $e) {
+    if (isset($db) && $db->inTransaction()) $db->rollBack();
+    if ($e->getCode() === '42S02' && str_contains($e->getMessage(), 'ome_change_history')) kpi_send(503, ['error' => 'Install the change history database update before saving changes.']);
     error_log('OME KPI database error: ' . $e->getMessage());
     if ($e->getCode() === '42S02') {
         $file = str_contains($e->getMessage(), 'university_kpi_yearly')

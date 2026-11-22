@@ -6,6 +6,8 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 require_once __DIR__ . '/private/auth.php';
+require_once __DIR__ . '/private/home_dashboard_summary.php';
+require_once __DIR__ . '/private/change_history.php';
 
 function home_send(int $status, array $data): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE); exit; }
 function home_num(mixed $v, float $min, float $max, int $decimals = 2): float {
@@ -71,7 +73,7 @@ try {
         try { $row = $db->query('SELECT content, updated_at FROM home_highlights WHERE id = 1')->fetch(); }
         catch (PDOException $e) { if ($e->getCode() !== '42S02') throw $e; $row = false; } // table not installed yet: the homepage shows its original values
         $content = $row ? json_decode($row['content'], true) : null;
-        home_send(200, ['content' => is_array($content) ? $content : null, 'updatedAt' => $row['updated_at'] ?? null, 'canEdit' => $isAdmin]);
+        home_send(200, ['content' => is_array($content) ? $content : null, 'updatedAt' => $row['updated_at'] ?? null, 'canEdit' => $isAdmin, 'summary' => $user ? home_dashboard_summary($db, $isAdmin) : []]);
     }
     if ($method !== 'POST') home_send(404, ['error' => 'Route not found.']);
     if (($_SERVER['HTTP_ORIGIN'] ?? '') !== rtrim((string) ($config['app_origin'] ?? ''), '/')) home_send(403, ['error' => 'Request origin is not allowed.']);
@@ -79,7 +81,10 @@ try {
     if (!str_starts_with(strtolower($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json')) home_send(415, ['error' => 'JSON body required.']);
 
     if ($action === 'reset') {
+        $db->beginTransaction();
         $db->exec('DELETE FROM home_highlights WHERE id = 1');
+        ome_log_change($db, $user, 'homepage', 'reset-highlights');
+        $db->commit();
         home_send(200, ['ok' => true]);
     }
     if ($action !== 'save') home_send(404, ['error' => 'Route not found.']);
@@ -89,10 +94,15 @@ try {
     if (!is_array($input) || !is_array($input['content'] ?? null)) home_send(400, ['error' => 'Invalid request.']);
     try { $clean = home_clean($input['content']); }
     catch (InvalidArgumentException $e) { home_send(400, ['error' => $e->getMessage()]); }
+    $db->beginTransaction();
     $db->prepare('INSERT INTO home_highlights (id, content, updated_by) VALUES (1, ?, ?) ON DUPLICATE KEY UPDATE content = VALUES(content), updated_by = VALUES(updated_by)')
        ->execute([json_encode($clean, JSON_UNESCAPED_UNICODE), (string) ($user['email'] ?? '')]);
+    ome_log_change($db, $user, 'homepage', 'edit-highlights');
+    $db->commit();
     home_send(200, ['ok' => true, 'content' => $clean]);
 } catch (Throwable $error) {
+    if (isset($db) && $db->inTransaction()) $db->rollBack();
+    if ($error instanceof PDOException && str_contains($error->getMessage(), 'ome_change_history')) home_send(503, ['error' => 'Install the change history database update before saving changes.']);
     if ($error instanceof PDOException && $error->getCode() === '42S02') home_send(500, ['error' => 'The homepage table is not installed yet. Import db/home_highlights.sql in phpMyAdmin, then try again.']);
     error_log('Home highlights: ' . $error->getMessage());
     home_send(500, ['error' => 'The homepage figures could not be loaded.']);

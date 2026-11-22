@@ -8,17 +8,20 @@
 
   const C = { ps: '#720455', mooe: '#ffab00', co: '#7d8fa3', approp: '#efdfae', allot: '#720455', oblig: '#b45f95', disb: '#ffab00' };
   const charts = [];
-  const clearSurveyCharts = O.clearCharts || (() => {});
-  O.clearCharts = () => { clearSurveyCharts(); while (charts.length) charts.pop().destroy(); };
+  O.addChartCleanup(() => { while (charts.length) charts.pop().destroy(); });
   function chart(canvas, cfg) {
-    if (!window.Chart) { canvas.parentElement.innerHTML = '<p class="muted small">Charts need an internet connection (Chart.js loads from a CDN).</p>'; return; }
+    const title = canvas.closest('.card')?.querySelector('h3')?.textContent || 'Financial performance';
+    const unit = canvas.id === 'finDisb' ? '%' : '₱ millions';
+    const datasets = cfg.data.datasets.map(series => ({ ...series, label: series.label + ' (' + unit + ')' }));
+    O.chartData(canvas, { labels: cfg.data.labels, datasets }, title);
+    if (!window.Chart) return;
     Chart.defaults.font.family = getComputedStyle(document.documentElement).fontFamily;
     Chart.defaults.color = '#5d6670';
     charts.push(new Chart(canvas, cfg));
   }
 
   /* ------------------------------ Data ------------------------------ */
-  const YEARS = [2020, 2021, 2022, 2023, 2024, 2025, 2026];
+  const { years: YEARS, release: RELEASE } = window.OMEFinanceFigures;
 
   // Annex A: GAA appropriation by expense class (PhP).
   const GAA = {
@@ -71,10 +74,6 @@
   const bmo = (year, cls) => BMO.find(r => r.year === year && r.cls === cls);
 
   // Report body figures (corrected where Annex I notes a recording error).
-  const RELEASE = { // appropriation vs allotment, PhP M (BMO records; 2026 appropriation corrected)
-    approp: [364.884, 458.100, 510.683, 601.646, 2680.920, 1624.460, 964.285],
-    allot: [337.966, 440.300, 481.841, 577.199, 2604.790, 602.863, 894.381]
-  };
   const UTIL = YEARS.map(year => {
     const t = bmo(year, 'Total');
     return { year, allot: year === 2026 ? 894380764 : t.allot, oblig: t.oblig, disb: t.disb };
@@ -466,8 +465,12 @@
   /* ------------------------------ Annexes ------------------------------ */
   let annexYear = 2026;
   function annexes(el) {
+    const linkedYear = Number(O.readFilters({ year: '' }).year);
+    const latestYear = Math.max(...Object.keys(LINES).map(Number));
+    annexYear = Object.hasOwn(LINES, linkedYear) ? linkedYear : latestYear;
     const render = () => {
       const data = LINES[annexYear], i = YEARS.indexOf(annexYear);
+      el.querySelector('#finYearContext').innerHTML = OMEUI.context('Budget line items', [`Fiscal year ${annexYear}`]);
       const lineTable = `<div class="table-wrap"><table class="fin-lines"><thead><tr><th>Budget Category</th><th>Line Item / Program</th><th class="num">PS (PhP)</th><th class="num">MOOE (PhP)</th><th class="num">CO (PhP)</th><th class="num">Total (PhP)</th></tr></thead><tbody>
         ${data.rows.map(([cat, item, ps, mooe, co]) => `<tr><td>${esc(cat)}</td><td>${esc(item)}</td><td class="num">${fmtPeso(ps)}</td><td class="num">${fmtPeso(mooe)}</td><td class="num">${fmtPeso(co)}</td><td class="num">${fmtPeso(ps + mooe + co)}</td></tr>`).join('')}
         <tr class="fin-total"><td colspan="2">TOTAL, MSU-General Santos (${annexYear})</td><td class="num">${fmtPeso(GAA.ps[i])}</td><td class="num">${fmtPeso(GAA.mooe[i])}</td><td class="num">${fmtPeso(GAA.co[i])}</td><td class="num">${fmtPeso(total(i))}</td></tr>
@@ -487,7 +490,7 @@
         </div>
         <div class="card">
           <div class="fin-card-head"><h3>Annexes B–H. GAA Line Items by Fiscal Year</h3>
-            <label class="fin-year-filter">Filter by year<select id="finYear">${lineYears.map(y => `<option value="${y}"${y === annexYear ? ' selected' : ''}>FY ${y}</option>`).join('')}</select></label></div>
+            <label class="fin-year-filter">Fiscal year<select id="finYear">${lineYears.map(y => `<option value="${y}"${y === annexYear ? ' selected' : ''}>FY ${y}</option>`).join('')}</select></label></div><div id="finYearContext"></div>
           <div id="finLines"></div>
         </div>
         <div class="card">
@@ -500,7 +503,7 @@
         </div>
         ${sourceNote}
       </div>`;
-    el.querySelector('#finYear').addEventListener('change', event => { annexYear = Number(event.target.value); render(); });
+    el.querySelector('#finYear').addEventListener('change', event => { annexYear = Number(event.target.value); O.writeFilters({ year: annexYear }); render(); });
     render();
   }
 

@@ -6,6 +6,8 @@
   let tab = 'import';
   let pending = null; // parsed import awaiting confirmation
 
+  const displayDate = value => /^\d{4}-\d{2}-\d{2}/.test(value || '') ? new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(value.slice(0, 10) + 'T00:00:00Z')) : value || '';
+
   function toast(msg) {
     const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
     document.body.append(t); setTimeout(() => t.remove(), 2600);
@@ -16,52 +18,64 @@
   function render(el) {
     if (!authed()) return login(el);
     el.innerHTML = `
-      <div class="section-head"><div><h2>Survey Response Management</h2><p class="muted">For authorized OME personnel only.</p></div>
-        <button class="btn subtle" id="logout">Sign out</button></div>
+      <div class="section-head"><div><h2>Survey Response Management</h2><p class="muted">For authorized OME personnel only.</p></div></div>
       <div class="subtabs">${[['import', 'Import Survey Results'], ['respondents', 'Respondent Details'], ['validate', 'Validate Response Counts'], ['categories', 'Manage Reporting Categories'], ['findings', 'Upload Summarized Findings']]
         .map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'active' : ''}">${l}</button>`).join('')}</div>
       <div id="pane"></div>`;
-    el.querySelector('#logout').onclick = async () => {
-      try { await Store.logout(); location.hash = '#/login'; location.reload(); } catch (error) { toast(error.message); }
-    };
     el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(el); });
     const pane = el.querySelector('#pane');
-    ({ import: importPane, respondents: respondentsPane, validate: validatePane, categories: categoriesPane, findings: findingsPane })[tab](pane, () => render(el));
+    ({ import: importPane, respondents: target => respondentsPane(target), validate: validatePane, categories: categoriesPane, findings: findingsPane })[tab](pane, () => render(el));
   }
 
   function login(el) {
     el.innerHTML = '<div class="card login"><h2>Admin Sign-In Required</h2><p>Sign in with an OME staff account to manage survey data.</p><a class="btn" href="#/login">Sign in</a></div>';
   }
 
-  async function respondentsPane(pane) {
+  async function respondentsPane(pane, offset = 0) {
     pane.innerHTML = '<div class="card"><h3>Respondent Details</h3><p class="small muted">Loading details…</p></div>';
     try {
-      const { respondents } = await Store.respondentDetails();
+      const { respondents, total } = await Store.respondentDetails(offset);
       if (!pane.isConnected) return;
       pane.innerHTML = `<div class="card"><h3>Respondent Details</h3>
         <p class="small muted">Only signed-in OME personnel can view these details. Historical imported responses have no saved personal details.</p>
-        <p class="small">${respondents.length} site submission${respondents.length === 1 ? '' : 's'} with saved details</p>
-        ${respondents.length ? `<div class="btn-row"><button class="btn subtle" id="exportRespondents">Export respondent details (CSV)</button></div>
+        <p class="small" role="status">${total ? `Showing ${offset + 1}–${offset + respondents.length} of ${total}` : '0'} site submissions with saved details</p>
+        ${total ? `<div class="btn-row"><button class="btn subtle" id="exportRespondents">Export respondent details (CSV)</button></div>
         <div class="table-wrap"><table><thead><tr><th>Reference</th><th>Date</th><th>Legal Name</th><th>Contact</th><th>Email</th><th>Office</th><th>Unit</th><th>Service</th><th>Staff</th></tr></thead><tbody>
-          ${respondents.map(r => `<tr><td>${esc(r.id)}</td><td>${esc(r.date)}</td><td>${esc(r.legalName)}</td><td>${esc(r.contact)}</td><td>${esc(r.email)}</td><td>${esc(r.office)}</td><td>${esc(r.unit)}</td><td>${esc(r.service)}</td><td>${esc(r.staff)}</td></tr>`).join('')}
-        </tbody></table></div>` : '<p class="muted">No new site submissions yet.</p>'}</div>`;
+          ${respondents.map(r => `<tr><td>${esc(r.id)}</td><td>${esc(displayDate(r.date))}</td><td>${esc(r.legalName)}</td><td>${esc(r.contact)}</td><td>${esc(r.email)}</td><td>${esc(r.office)}</td><td>${esc(r.unit)}</td><td>${esc(r.service)}</td><td>${esc(r.staff)}</td></tr>`).join('')}
+        </tbody></table></div><div class="btn-row">
+          <button class="btn subtle" type="button" data-prev ${offset ? '' : 'disabled'}>Previous</button>
+          <button class="btn subtle" type="button" data-next ${offset + respondents.length < total ? '' : 'disabled'}>Next</button>
+        </div>` : '<p class="muted">No new site submissions yet.</p>'}</div>`;
+      const previous = pane.querySelector('[data-prev]');
+      const next = pane.querySelector('[data-next]');
+      if (previous) previous.onclick = () => respondentsPane(pane, Math.max(0, offset - 50));
+      if (next) next.onclick = () => respondentsPane(pane, offset + 50);
       const exportButton = pane.querySelector('#exportRespondents');
-      if (exportButton) exportButton.onclick = () => {
+      if (exportButton) exportButton.onclick = async () => {
+        exportButton.disabled = true;
+        try {
+          const response = await fetch('/api.php?action=respondents', { cache: 'no-store' });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || 'Could not export respondent details.');
         const columns = ['id', 'date', 'legalName', 'contact', 'email', 'office', 'unit', 'service', 'staff'];
         const safeCell = value => /^[=+\-@\t\r]/.test(String(value || '')) ? "'" + value : value;
         O.downloadText('respondent-details.csv', O.toCSV([
           ['Reference', 'Date', 'Legal name', 'Contact', 'Email', 'Office', 'Unit', 'Service', 'Staff'],
-          ...respondents.map(r => columns.map(c => safeCell(r[c] || '')))
+          ...data.respondents.map(r => columns.map(c => safeCell(r[c] || '')))
         ]));
+        } catch (error) { toast(error.message); }
+        finally { exportButton.disabled = false; }
       };
     } catch (error) {
-      if (pane.isConnected) pane.innerHTML = `<div class="card"><h3>Respondent Details</h3><p class="error-text">${esc(error.message)}</p></div>`;
+      if (pane.isConnected) pane.innerHTML = `<div class="card"><h3>Respondent Details</h3><p class="error-text" role="alert">${esc(error.message)}</p><button class="btn ghost" type="button" data-retry>Try again</button></div>`;
+      pane.querySelector('[data-retry]')?.addEventListener('click', () => respondentsPane(pane, offset));
     }
   }
 
   /* ---------- Import ---------- */
   function importPane(pane, rerender) {
     const meta = Store.importMeta();
+    const counts = Store.surveyCounts();
     pane.innerHTML = `<div class="grid g2">
       <div class="card"><h3>Import Survey Results</h3>
         <p class="small">Upload the CSV from the Google Sheet (<i>File → Download → Comma-separated values</i>) or from Google Forms (<i>Responses → Download responses</i>).
@@ -72,12 +86,12 @@
       <div class="card"><h3>Current Dataset</h3>
         <table><tbody>
           <tr><td>Source</td><td>${esc(meta.source)}${meta.builtIn ? ' <span class="pill neutral">built-in</span>' : ''}</td></tr>
-          <tr><td>${meta.builtIn ? 'Exported' : 'Imported'}</td><td>${esc(meta.exported || meta.importedAt || '')}</td></tr>
-          <tr><td>Responses from sheet</td><td>${fmt.num(Store.baseRows().length)}</td></tr>
-          <tr><td>Submitted on this site</td><td>${fmt.num(Store.submissions().length)}</td></tr>
+          <tr><td>${meta.builtIn ? 'Exported' : 'Imported'}</td><td>${esc(displayDate(meta.exported || meta.importedAt))}</td></tr>
+          <tr><td>Responses from sheet</td><td>${fmt.num(counts.base)}</td></tr>
+          <tr><td>Submitted on this site</td><td>${fmt.num(counts.submissions)}</td></tr>
         </tbody></table>
         <div class="btn-row" style="margin-top:14px">
-          <button class="btn subtle" id="exportSubs" ${Store.submissions().length ? '' : 'disabled'}>Export site submissions (CSV)</button>
+          <button class="btn subtle" id="exportSubs" ${counts.submissions ? '' : 'disabled'}>Export site submissions (CSV)</button>
         </div>
       </div></div>`;
 
@@ -87,11 +101,17 @@
     dz.ondragover = e => { e.preventDefault(); dz.classList.add('drag'); };
     dz.ondragleave = () => dz.classList.remove('drag');
     dz.ondrop = e => { e.preventDefault(); dz.classList.remove('drag'); e.dataTransfer.files[0] && read(e.dataTransfer.files[0]); };
-    pane.querySelector('#exportSubs').onclick = () => {
-      const head = ['Reference', 'Date', 'Office', 'Unit', 'Service', 'Gender', 'Client type', 'CC1', 'CC2', 'CC3'].concat(SQD.map(q => q.code)).concat(['Comment']);
+    pane.querySelector('#exportSubs').onclick = async event => {
+      const button = event.currentTarget;
       const L = Store.lists;
-      const rows = Store.submissions().map(s => [s.id, s.date, s.office, s.unit, s.service || '', s.gender, s.type, L.cc1[s.cc1] || '', L.cc2[s.cc2] || '', L.cc3[s.cc3] || ''].concat(s.sqd.map(v => v || 'N/A')).concat([s.comment]));
-      O.downloadText('site-submissions.csv', O.toCSV([head].concat(rows)));
+      button.disabled = true;
+      try {
+        const submissions = await Store.siteSubmissions();
+        const head = ['Reference', 'Date', 'Office', 'Unit', 'Service', 'Gender', 'Client type', 'CC1', 'CC2', 'CC3'].concat(SQD.map(q => q.code)).concat(['Comment']);
+        const rows = submissions.map(s => [s.id, s.date, s.office, s.unit, s.service || '', s.gender, s.type, L.cc1[s.cc1] || '', L.cc2[s.cc2] || '', L.cc3[s.cc3] || ''].concat(s.sqd.map(v => v || 'N/A')).concat([s.comment]));
+        O.downloadText('site-submissions.csv', O.toCSV([head].concat(rows)));
+      } catch (error) { toast(error.message); }
+      finally { button.disabled = false; }
     };
   }
 
@@ -126,8 +146,19 @@
   }
 
   /* ---------- Validate ---------- */
-  function validatePane(pane) {
-    const rows = Store.all();
+  async function validatePane(pane) {
+    pane.innerHTML = '<div class="card" role="status">Loading response counts…</div>';
+    try {
+      const rows = await Store.surveyValidation();
+      if (pane.isConnected) drawValidation(pane, rows);
+    } catch (error) {
+      if (!pane.isConnected) return;
+      pane.innerHTML = `<div class="card"><p role="alert">${esc(error.message)}</p><button class="btn ghost" type="button">Try again</button></div>`;
+      pane.querySelector('button').onclick = () => validatePane(pane);
+    }
+  }
+
+  function drawValidation(pane, rows) {
     const pt = Store.settings.periodType;
     const periods = periodsOf(rows, pt);
     const offices = [...new Set(rows.map(r => r.office))].sort();
@@ -165,7 +196,7 @@
         <tr class="total"><td>Total</td>${periods.map(p => `<td class="num">${rows.filter(r => periodKey(r.date, pt) === p).length}</td>`).join('')}<td class="num">${rows.length}</td></tr>
         </tbody></table></div></div>`;
     pane.querySelectorAll('input[data-k]').forEach(i => i.onchange = async () => {
-      try { await Store.setServed(i.dataset.k, +i.value || 0); validatePane(pane); toast('Saved'); }
+      try { await Store.setServed(i.dataset.k, +i.value || 0); if (pane.isConnected) drawValidation(pane, rows); toast('Saved'); }
       catch (error) { toast(error.message); }
     });
   }
@@ -173,7 +204,7 @@
   /* ---------- Categories ---------- */
   function categoriesPane(pane, rerender) {
     const s = Store.settings;
-    const offices = [...new Set(Store.baseRows().concat(Store.submissions()).map(r => r.office))].sort();
+    const offices = [...Store.surveyOffices()].sort();
     pane.innerHTML = `<div class="grid g2">
       <div class="card"><h3>Reporting Periods and Targets</h3>
         <div class="field"><label for="pt">Reporting period</label><select id="pt"><option value="month">Monthly</option><option value="quarter">Quarterly</option><option value="year">Annual</option></select></div>
@@ -198,7 +229,6 @@
       const bands = s.bands.map((b, i) => ({ label: pane.querySelector(`[data-bl="${i}"]`).value.trim() || b.label, min: +pane.querySelector(`[data-bm="${i}"]`).value || 0 })).sort((a, b) => b.min - a.min);
       try {
         await Store.saveSettings({ periodType: pane.querySelector('#pt').value, target: +pane.querySelector('#tg').value || 80, minResponses: +pane.querySelector('#mr').value || 1, bands, aliases });
-        O.filters.period = '';
         toast('Settings saved'); rerender();
       } catch (error) { toast(error.message); }
     };

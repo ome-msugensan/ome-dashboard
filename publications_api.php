@@ -4,6 +4,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 require_once __DIR__ . '/private/auth.php';
+require_once __DIR__ . '/private/change_history.php';
 require_once __DIR__ . '/private/organization_directory.php';
 function pub_send(int $status, array $data): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE); exit; }
 try {
@@ -51,6 +52,7 @@ try {
         if(count($matched)!==count($selected)) { $db->rollBack(); pub_send(409,['error'=>'The author list changed. Reload and review the publication.']); }
         $update=$db->prepare('UPDATE scopus_publications SET is_unpublished=?, unpublished_reason=? WHERE id=?');
         foreach(array_keys($selected) as $rid) $update->execute([$target==='unpublished'?1:0,$target==='unpublished'?trim($reason):'',$rid]);
+        ome_log_change($db, $user, 'publications', $target === 'unpublished' ? 'move-to-unpublished' : 'restore-publication', min(array_keys($selected)));
         $db->commit(); pub_send(200,['ok'=>true,'authors'=>count($selected)]);
     }
     if ($action === 'delete-publication') {
@@ -78,12 +80,16 @@ try {
         }
         if(count($found)!==count($byId)) { $db->rollBack();pub_send(409,['error'=>'The author list changed. Reload before deleting.']); }
         $delete=$db->prepare('DELETE FROM scopus_publications WHERE id=?');foreach(array_keys($byId) as $rid)$delete->execute([$rid]);
+        ome_log_change($db, $user, 'publications', 'delete-publication', min(array_keys($byId)));
         $db->commit();pub_send(200,['ok'=>true,'deleted'=>count($byId)]);
     }
     if ($action === 'delete') {
         if (!$id) pub_send(400, ['error' => 'Invalid record identifier.']);
+        $db->beginTransaction();
         $q = $db->prepare('DELETE FROM scopus_publications WHERE id = ?'); $q->execute([$id]);
         if (!$q->rowCount()) pub_send(404, ['error' => 'Record not found.']);
+        ome_log_change($db, $user, 'publications', 'delete-author-record', $id);
+        $db->commit();
         pub_send(200, ['ok' => true]);
     }
     if ($action === 'update-publication') {
@@ -109,7 +115,9 @@ try {
         $update=$db->prepare('UPDATE scopus_publications SET publication_title=?,publication_date=?,publication_venue=?,volume_issue=?,doi=?,scopus_eid=?,author_name=?,school=?,college=?,department=? WHERE id=?');$insert=$db->prepare('INSERT INTO scopus_publications (publication_title,publication_date,publication_venue,volume_issue,doi,scopus_eid,author_name,school,college,department) VALUES (?,?,?,?,?,?,?,?,?,?)');
         foreach($prepared as $row){if($row['id'])$update->execute([...$row['values'],$row['id']]);else $insert->execute($row['values']);}
         $delete=$db->prepare('DELETE FROM scopus_publications WHERE id=?');foreach($originalById as $rid=>$old)if(!isset($seen[$rid]))$delete->execute([$rid]);
-        ome_sync_organization_references($db,'publications');$db->commit();pub_send(200,['ok'=>true,'authors'=>count($prepared)]);
+        ome_sync_organization_references($db,'publications');
+        ome_log_change($db, $user, 'publications', 'edit-publication', min(array_keys($originalById)));
+        $db->commit();pub_send(200,['ok'=>true,'authors'=>count($prepared)]);
     }
     if ($action === 'save-publication') {
         $authors = $input['authors'] ?? null;
@@ -149,8 +157,10 @@ try {
             foreach($existing as $row) if (($title!=='' && $norm($row['publication_title'])===$norm($title)) || ($eid!=='' && $norm($row['scopus_eid'])===$norm($eid)) || ($doi!=='' && $doiKey($row['doi'])===$doiKey($doi))) { $db->rollBack(); pub_send(409,['error'=>'A publication with this title, DOI or EID already exists. Refresh and review the match.']); }
         }
         $q = $db->prepare('INSERT INTO scopus_publications (publication_title, publication_date, publication_venue, volume_issue, doi, scopus_eid, author_name, school, college, department) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-        foreach ($records as $record) $q->execute($record);
+        $firstId = 0;
+        foreach ($records as $record) { $q->execute($record); if (!$firstId) $firstId = (int) $db->lastInsertId(); }
         ome_sync_organization_references($db,'publications');
+        ome_log_change($db, $user, 'publications', 'add-publication', $firstId);
         $db->commit();
         pub_send(200, ['ok' => true, 'added' => count($records)]);
     }
@@ -210,16 +220,21 @@ try {
         $q = $db->prepare('UPDATE scopus_publications SET publication_title=?, publication_date=?, publication_venue=?, author_name=?, school=?, college=?, department=?, volume_issue=?, doi=?, scopus_eid=? WHERE id=?');
         $q->execute([...$values, $id]);
         ome_sync_organization_references($db,'publications');
+        ome_log_change($db, $user, 'publications', $scope === 'matching' ? 'edit-matching-records' : 'edit-author-record', $id);
         $db->commit();
     } else {
         if (ome_organization_is_gsc($values[4])) { [$collegeId,$departmentId]=ome_organization_ids($directory,$values[5],$values[6]); if (($values[5]!=='' && $collegeId===null) || ($values[6]!=='' && $departmentId===null)) pub_send(400,['error'=>'Choose an MSU-General Santos college and department from the shared directory, or leave unknown fields blank.']); }
         $db->beginTransaction();
         $q = $db->prepare('INSERT INTO scopus_publications (publication_title, publication_date, publication_venue, author_name, school, college, department, volume_issue, doi, scopus_eid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'); $q->execute($values);
+        $id = (int) $db->lastInsertId();
         ome_sync_organization_references($db,'publications');
+        ome_log_change($db, $user, 'publications', 'add-author-record', $id);
         $db->commit();
     }
     pub_send(200, ['ok' => true]);
 } catch (PDOException $e) {
+    if (isset($db) && $db->inTransaction()) $db->rollBack();
+    if ($e->getCode() === '42S02' && str_contains($e->getMessage(), 'ome_change_history')) pub_send(503, ['error' => 'Install the change history database update before saving changes.']);
     error_log('Publications database error: ' . $e->getMessage());
     if ($e->getCode() === '42S22') pub_send(503, ['error' => 'A required publication column is missing. Install the publication database migrations before updating the website.']);
     pub_send($e->getCode() === '42S02' ? 503 : 500, ['error' => $e->getCode() === '42S02' ? 'Publication tables are not installed. Import db/publications_schema.sql and db/publications_seed.sql.' : 'Database error.']);

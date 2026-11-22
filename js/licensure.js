@@ -25,8 +25,7 @@
   let loadToken = 0;
   let charts = [];
   function clearLicensureCharts() { charts.forEach(chart => chart.destroy()); charts = []; }
-  const oldClear = O.clearCharts;
-  O.clearCharts = () => { loadToken++; clearLicensureCharts(); if (oldClear) oldClear(); };
+  O.addChartCleanup(() => { loadToken++; clearLicensureCharts(); });
 
   async function request(action, body) {
     const response = await fetch('licensure_api.php?action=' + encodeURIComponent(action), {
@@ -105,6 +104,18 @@
     else if (route === '#/licensure-manage') loadPage(root, renderManage);
     else loadPage(root, renderDashboard);
   }
+  const dashboardFilters = { program: '', year: '', from: '', to: '', taker: 'Both', metric: 'rate', chartLimit: 'all' };
+  function loadDashboard(root) {
+    const params = O.readFilters(dashboardFilters);
+    if (!['Both', 'First', 'Overall'].includes(params.taker)) params.taker = 'Both';
+    if (!['rate', 'passers', 'takers'].includes(params.metric)) params.metric = 'rate';
+    if (!['all', '5', '10'].includes(params.chartLimit)) params.chartLimit = 'all';
+    if (!/^\d{4}$/.test(params.year)) params.year = '';
+    for (const key of ['from', 'to']) if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(params[key])) params[key] = '';
+    if (params.from && params.to && params.from > params.to) { params.from = ''; params.to = ''; }
+    Object.assign(state, params, { dateWarning: '' });
+    return loadPage(root, renderDashboard);
+  }
   function dashboardPeriods() {
     const active = state.data.programs.filter(p => p.status === 'Active' || String(p.program_id)===state.program);
     const selected = state.program === 'all' ? 'all' : active.some(p => String(p.program_id) === state.program) ? state.program : String(active[0]?.program_id || '');
@@ -148,19 +159,21 @@
   }
   function renderDashboard(root) {
     const periods = dashboardPeriods();
+    O.writeFilters(Object.fromEntries(Object.entries(dashboardFilters).map(([key, initial]) => [key, state[key] === initial ? '' : state[key]])));
     const chartPeriods=state.chartLimit==='all'?periods:periods.slice(-Number(state.chartLimit));
     const current = program(state.program);
     const years = [...new Set(state.data.periods.map(p => (p.exam_period_label || '').slice(-4)))].filter(y => /^\d{4}$/.test(y)).sort().reverse();
     root.innerHTML = `${head('Licensure Performance Dashboard', 'Compare MSU-GSC and national examination results across reporting periods.', state.data.authenticated ? '<a class="btn ghost" href="#/licensure-manage">Manage data</a>' : '')}
-      <section class="card lic-panel lic-comparison-panel" aria-label="Licensure filters"><div class="lic-filter-heading"><div><span class="lic-eyebrow">Explore results</span><h3>Choose Your Comparison</h3><p class="muted small">Select a program, reporting period, and taker group, then apply filters.</p></div></div><div class="lic-filters lic-dashboard-filters">
+      <section class="ome-filter-panel" data-lic-dashboard-filters aria-label="Licensure filters"><div class="ome-filter-fields">
         <label>Program<select id="lic-program">${options(state.data.programs.filter(p => p.status === 'Active'||String(p.program_id)===state.program), p => p.program_id, p => p.program_name, state.program, 'All programs').replace('value=""', 'value="all"' + (state.program === 'all' ? ' selected' : ''))}</select></label>
         <label>Exam year<select id="lic-year">${options(years, y => y, y => y, state.year, 'All years')}</select></label>
+      </div>${OMEUI.moreFilters(`
         <label>From month<input id="lic-from" type="month" value="${esc(state.from)}"></label>
         <label>To month<input id="lic-to" type="month" value="${esc(state.to)}"></label>
-        <label>Taker type<select id="lic-taker"><option value="Both" ${state.taker === 'Both' ? 'selected' : ''}>First-time and overall</option><option value="First" ${state.taker === 'First' ? 'selected' : ''}>First-time</option><option value="Overall" ${state.taker === 'Overall' ? 'selected' : ''}>Overall</option></select></label>
-        <div class="lic-filter-actions"><button class="btn" id="lic-apply" type="button">Apply filters</button><button class="btn subtle" id="lic-clear" type="button">Clear filters</button>
+        <label>Taker type<select id="lic-taker"><option value="Both" ${state.taker === 'Both' ? 'selected' : ''}>First-time and overall</option><option value="First" ${state.taker === 'First' ? 'selected' : ''}>First-time</option><option value="Overall" ${state.taker === 'Overall' ? 'selected' : ''}>Overall</option></select></label>`, Boolean(state.from || state.to || state.taker !== 'Both'))}
+        <div class="ome-filter-actions"><button class="btn" id="lic-apply" type="button">Apply filters</button><button class="btn subtle" id="lic-clear" type="button">Clear filters</button>
         <button class="btn ghost" id="lic-export" type="button">Export data</button></div>
-      </div><p class="lic-active-filters">Showing ${esc(state.program === 'all' ? 'All programs' : current?.program_name||'no program')} · ${state.year ? esc(state.year) : 'All years'} · ${state.from?esc(state.from):'earliest'} to ${state.to?esc(state.to):'latest'} · ${state.taker==='Both'?'First-time and overall':state.taker==='First'?'First-time':'Overall'}</p><p class="lic-filter-error" id="lic-date-error" role="status" ${state.dateWarning ? '' : 'hidden'}>${esc(state.dateWarning)}</p></section>
+      ${OMEUI.context(`${periods.length} exam period${periods.length === 1 ? '' : 's'}`, [state.year || 'All years', state.program === 'all' ? 'All programs' : current?.program_name, state.from || state.to ? `${state.from ? O.periodLabel(state.from) : 'Earliest'} to ${state.to ? O.periodLabel(state.to) : 'Latest'}` : '', state.taker === 'Both' ? 'First-time and overall' : typeName(state.taker)])}<p class="lic-filter-error" id="lic-date-error" role="status" ${state.dateWarning ? '' : 'hidden'}>${esc(state.dateWarning)}</p></section>
       ${state.program === 'all' ? allProgramsDashboard(periods) : `${dashboardSummary(periods)}<section class="card lic-panel"><div class="lic-panel-head"><div><h3>Performance Trend</h3><p class="muted small">${esc(current?.exam_title || 'Select a program')} · oldest to latest · showing ${chartPeriods.length} of ${periods.length} periods</p><p class="muted small">Larger points indicate topnotchers. Select a point or use the table to view them. The table includes all filtered periods.</p></div><label>View by <select id="lic-metric"><option value="rate" ${state.metric === 'rate' ? 'selected' : ''}>Passing rate (%)</option><option value="passers" ${state.metric === 'passers' ? 'selected' : ''}>Passers</option><option value="takers" ${state.metric === 'takers' ? 'selected' : ''}>Takers</option></select></label><label>Chart periods<select id="lic-chart-limit"><option value="all" ${state.chartLimit==='all'?'selected':''}>All filtered periods</option><option value="5" ${state.chartLimit==='5'?'selected':''}>Latest 5</option><option value="10" ${state.chartLimit==='10'?'selected':''}>Latest 10</option></select></label></div>
         ${periods.length ? (state.metric === 'rate' ? `<div class="lic-chart-pair">${state.taker !== 'Overall' ? '<section class="lic-trend-group"><h4>First-Time Passing Rate</h4><div class="lic-chart"><canvas id="lic-chart-first" role="img" aria-label="MSU-GSC and national first-time passing rates by exam period"></canvas></div></section>' : ''}${state.taker !== 'First' ? '<section class="lic-trend-group"><h4>Overall Passing Rate</h4><div class="lic-chart"><canvas id="lic-chart-overall" role="img" aria-label="MSU-GSC and national overall passing rates by exam period"></canvas></div></section>' : ''}</div>` : `<div class="lic-chart-pair"><p class="lic-chart-scale-note">Each chart uses its own vertical scale. Counts are shown for the selected taker type.</p><section class="lic-trend-group"><h4>MSU-GSC ${state.metric === 'passers' ? 'Passers' : 'Takers'}</h4><div class="lic-chart"><canvas id="lic-chart-msu" role="img" aria-label="MSU-GSC ${state.metric} by exam period"></canvas></div></section><section class="lic-trend-group"><h4>National ${state.metric === 'passers' ? 'Passers' : 'Takers'}</h4><div class="lic-chart"><canvas id="lic-chart-national" role="img" aria-label="National ${state.metric} by exam period"></canvas></div></section></div>`) : '<p class="lic-empty">No exam periods match these filters.</p>'}
       </section>
@@ -170,7 +183,7 @@
     const trendHead=root.querySelector('.lic-chart-pair')?.closest('.lic-panel')?.querySelector('.lic-panel-head');
     if(trendHead){const button=document.createElement('button');button.type='button';button.className='btn ghost';button.textContent='View detailed results';button.onclick=()=>{const details=root.querySelector('.lic-detail-panel');details.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});details.setAttribute('tabindex','-1');details.focus({preventScroll:true});};trendHead.append(button);}
     root.querySelector('#lic-apply').onclick=()=>{const from=root.querySelector('#lic-from').value,to=root.querySelector('#lic-to').value;if(from&&to&&from>to){const notice=root.querySelector('#lic-date-error');notice.hidden=false;notice.textContent='The start month must be before or equal to the end month.';return;}state.program=root.querySelector('#lic-program').value;state.from=from;state.to=to;state.year=root.querySelector('#lic-year').value;state.taker=root.querySelector('#lic-taker').value;state.dateWarning='';renderAndFocus(root,renderDashboard,'#lic-apply');};
-    root.querySelector('.lic-dashboard-filters').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.target.matches('button')){event.preventDefault();root.querySelector('#lic-apply').click();}});
+    root.querySelector('[data-lic-dashboard-filters]').addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.matches('input')){event.preventDefault();root.querySelector('#lic-apply').click();}});
     if (root.querySelector('#lic-metric')) root.querySelector('#lic-metric').onchange = event => { state.metric = event.target.value; renderAndFocus(root, renderDashboard, '#lic-metric'); };
     if (root.querySelector('#lic-chart-limit')) root.querySelector('#lic-chart-limit').onchange=event=>{state.chartLimit=event.target.value;renderAndFocus(root,renderDashboard,'#lic-chart-limit');};
     root.querySelector('#lic-clear').onclick = () => { state.from = ''; state.to = ''; state.year = ''; state.taker='Both'; state.program=''; state.dateWarning = ''; renderAndFocus(root, renderDashboard, '#lic-clear'); };
@@ -282,29 +295,43 @@
     const maximum = Math.max(1, ...items.map(item => item.count));
     return `<section class="card lic-panel lic-top-chart" aria-labelledby="lic-top-chart-title"><div class="lic-filter-heading"><div><span class="lic-eyebrow">Overview</span><h3 id="lic-top-chart-title">Topnotchers by ${byYear ? 'Year' : 'Program'}</h3><p class="muted small">${byYear ? 'Recorded topnotchers for the selected program, grouped by exam year.' : 'Recorded topnotchers grouped by program.'} Based on the applied filters.</p></div><span class="lic-count">${records.length} matching record${records.length === 1 ? '' : 's'}</span></div>${items.length ? `<div class="lic-top-chart-body" role="list" aria-label="Topnotcher counts by ${byYear ? 'year' : 'program'}">${items.map(item => `<div class="lic-top-chart-row" role="listitem"><span class="lic-top-chart-label">${esc(item.label)}${!byYear ? `<span class="lic-sub">${esc(item.college || 'College not assigned')}</span>` : ''}</span><span class="lic-top-chart-track" aria-hidden="true"><span class="lic-top-chart-bar" style="--lic-bar-width:${item.count / maximum * 100}%;background:${collegeColor(item.college)}"></span></span><strong class="lic-top-chart-count">${item.count}<span class="sr-only"> topnotcher${item.count === 1 ? '' : 's'}</span></strong></div>`).join('')}</div>` : '<p class="lic-top-chart-empty" role="status">No topnotchers match the applied filters.</p>'}</section>`;
   }
+  function loadTopnotchers(root) {
+    const linked = O.readFilters({ program: '', year: '', exam: '', sort: 'date' });
+    state.topProgram = linked.program;
+    state.topYear = linked.year;
+    state.topPeriod = linked.exam;
+    state.topSort = ['date', 'rank', 'name'].includes(linked.sort) ? linked.sort : 'date';
+    state.topPage = 1;
+    state.topName = '';
+    return loadPage(root, renderTopnotchers);
+  }
   function renderTopnotchers(root) {
     const years = [...new Set(state.data.periods.map(p => p.exam_period_label.slice(-4)))].filter(y => /^\d{4}$/.test(y)).sort().reverse();
     const periodChoices = [...state.data.periods].sort((a, b) => dateOf(b) - dateOf(a));
+    if (!years.includes(state.topYear)) state.topYear = '';
+    if (!program(state.topProgram)) state.topProgram = '';
+    if (!period(state.topPeriod)) state.topPeriod = '';
+    O.writeFilters({ program: state.topProgram, year: state.topYear, exam: state.topPeriod, sort: state.topSort === 'date' ? '' : state.topSort });
     const top = topFiltered();
     const pages=Math.max(1,Math.ceil(top.length/10));state.topPage=Math.min(state.topPage,pages);const visible=top.slice((state.topPage-1)*10,state.topPage*10);
     root.innerHTML = `${head('Topnotchers', 'Recognizing outstanding licensure examination results.')}${feedback()}
-      <section class="card lic-panel"><div class="lic-filter-heading"><div><span class="lic-eyebrow">Explore records</span><h3>Find a Topnotcher</h3></div><p class="muted small">Narrow the list by program, year, or exam date.</p></div><div class="lic-filters lic-top-filters">
-        <label>Program<select id="lic-top-program">${options(state.data.programs, p => p.program_id, p => p.program_name, state.topProgram, 'All programs')}</select></label>
+      <section class="ome-filter-panel" data-lic-top-filters aria-label="Find a topnotcher"><div class="ome-filter-fields">
         <label>Exam year<select id="lic-top-year">${options(years, y => y, y => y, state.topYear, 'All years')}</select></label>
-        <label>Exam date<select id="lic-top-period">${options(periodChoices, p => p.period_id, p => `${p.exam_period_label} · ${programName(p.program_id)}`, state.topPeriod, 'All exam dates')}</select></label>
-        <label>Topnotcher name<input type="search" id="lic-top-name" value="${esc(state.topName)}" placeholder="Search by name"></label><label>Sort by<select id="lic-top-sort"><option value="date" ${state.topSort==='date'?'selected':''}>Most recent</option><option value="rank" ${state.topSort==='rank'?'selected':''}>Rank</option><option value="name" ${state.topSort==='name'?'selected':''}>Name</option></select></label>
-        <div class="lic-filter-actions"><button class="btn" id="lic-top-apply" type="button">Apply filters</button><button class="btn subtle" id="lic-top-clear" type="button">Clear filters</button>
+        <label>Program<select id="lic-top-program">${options(state.data.programs, p => p.program_id, p => p.program_name, state.topProgram, 'All programs')}</select></label>
+        <label>Topnotcher name<input type="search" id="lic-top-name" value="${esc(state.topName)}" placeholder="Search by name"></label></div>
+        ${OMEUI.moreFilters(`<label>Exam date<select id="lic-top-period">${options(periodChoices, p => p.period_id, p => `${p.exam_period_label} · ${programName(p.program_id)}`, state.topPeriod, 'All exam dates')}</select></label><label>Sort by<select id="lic-top-sort"><option value="date" ${state.topSort==='date'?'selected':''}>Most recent</option><option value="rank" ${state.topSort==='rank'?'selected':''}>Rank</option><option value="name" ${state.topSort==='name'?'selected':''}>Name</option></select></label>`, Boolean(state.topPeriod || state.topSort !== 'date'))}
+        <div class="ome-filter-actions"><button class="btn" id="lic-top-apply" type="button">Apply filters</button><button class="btn subtle" id="lic-top-clear" type="button">Clear filters</button>
         ${state.data.authenticated ? '<button class="btn" id="lic-top-add" type="button">Add topnotcher</button>' : ''}</div>
-      </div></section>${topnotcherChart(top)}<section class="card lic-panel lic-top-results" aria-labelledby="lic-top-list-title"><div class="lic-results-head"><div><span class="lic-eyebrow">Results</span><h3 id="lic-top-list-title">Topnotcher Records</h3></div><p class="lic-count" role="status">${top.length} topnotcher${top.length === 1 ? '' : 's'} found</p></div>
+      ${OMEUI.context(`${top.length} topnotcher${top.length === 1 ? '' : 's'}`, [state.topYear || 'All years', state.topProgram ? programName(state.topProgram) : 'All programs', period(state.topPeriod)?.exam_period_label, state.topName ? `Search “${state.topName}”` : ''])}</section>${topnotcherChart(top)}<section class="card lic-panel lic-top-results" aria-labelledby="lic-top-list-title"><div class="lic-results-head"><div><span class="lic-eyebrow">Results</span><h3 id="lic-top-list-title">Topnotcher Records</h3></div><p class="lic-count" role="status">${top.length} topnotcher${top.length === 1 ? '' : 's'} found</p></div>
       ${table(['Exam Period', 'Program / Examination', 'Rank', 'Full Name', 'Rating', ...(state.data.authenticated ? ['Actions'] : [])], visible.map(t => {
         const p = period(t.period_id), course = program(p?.program_id);
         return `<tr><td class="lic-period-cell"><button type="button" class="lic-period-link" data-exam-period="${num(t.period_id)}">${esc(p?.exam_period_label || '')}</button></td><td><strong>${esc(course?.program_name || '')}</strong><span class="lic-sub">${esc(course?.exam_title || '')}</span></td><td><span class="lic-rank-badge">#${num(t.rank_position)}</span></td><th scope="row">${esc(t.full_name)}</th><td class="lic-rate">${t.rating === null ? '<span class="lic-unrecorded">Not recorded</span>' : num(t.rating).toFixed(2) + '%'}</td>${state.data.authenticated ? `<td class="lic-actions"><button class="btn ghost lic-top-edit" type="button" data-id="${num(t.topnotcher_id)}" aria-label="Edit ${esc(t.full_name)}">Edit</button><button class="btn danger lic-top-delete" type="button" data-id="${num(t.topnotcher_id)}" aria-label="Delete ${esc(t.full_name)}">Delete</button></td>` : ''}</tr>`;
       }).join(''), 'No topnotchers match these filters. Try another program or date.', 'Licensure examination topnotchers')}<div class="lic-pagination"><span>Showing ${top.length?(state.topPage-1)*10+1:0}–${Math.min(state.topPage*10,top.length)} of ${top.length}</span><div><button type="button" class="btn ghost" id="lic-top-prev" ${state.topPage===1?'disabled':''} aria-label="Previous page">&lt;</button><span>Page ${state.topPage} of ${pages}</span><button type="button" class="btn ghost" id="lic-top-next" ${state.topPage===pages?'disabled':''} aria-label="Next page">&gt;</button></div></div></section>`;
     root.querySelector('#lic-top-apply').onclick=()=>{state.topProgram=root.querySelector('#lic-top-program').value;state.topYear=root.querySelector('#lic-top-year').value;state.topPeriod=root.querySelector('#lic-top-period').value;state.topName=root.querySelector('#lic-top-name').value.trim();state.topSort=root.querySelector('#lic-top-sort').value;state.topPage=1;renderAndFocus(root,renderTopnotchers,'#lic-top-apply');};
-    root.querySelector('.lic-top-filters').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.target.matches('button')){event.preventDefault();root.querySelector('#lic-top-apply').click();}});
+    root.querySelector('[data-lic-top-filters]').addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.matches('input')){event.preventDefault();root.querySelector('#lic-top-apply').click();}});
     root.querySelector('#lic-top-clear').onclick = () => { state.topProgram = ''; state.topPeriod = ''; state.topYear = '';state.topName='';state.topSort='date';state.topPage=1; renderAndFocus(root, renderTopnotchers, '#lic-top-clear'); };
     root.querySelector('#lic-top-prev').onclick=()=>{state.topPage--;renderAndFocus(root,renderTopnotchers,'#lic-top-prev');};root.querySelector('#lic-top-next').onclick=()=>{state.topPage++;renderAndFocus(root,renderTopnotchers,'#lic-top-next');};
-    root.querySelectorAll('[data-exam-period]').forEach(button=>button.onclick=()=>{const exam=period(button.dataset.examPeriod),bounds=periodBounds(exam);if(!exam)return;state.program=String(exam.program_id);state.year='';state.from=bounds?new Date(bounds.from).toISOString().slice(0,7):'';state.to=bounds?new Date(bounds.to).toISOString().slice(0,7):'';location.hash='#/licensure';});
+    root.querySelectorAll('[data-exam-period]').forEach(button=>button.onclick=()=>{const exam=period(button.dataset.examPeriod),bounds=periodBounds(exam);if(!exam)return;state.program=String(exam.program_id);state.year='';state.from=bounds?new Date(bounds.from).toISOString().slice(0,7):'';state.to=bounds?new Date(bounds.to).toISOString().slice(0,7):'';location.hash='#/licensure?'+new URLSearchParams({program:state.program,from:state.from,to:state.to});});
     root.querySelector('#lic-top-add')?.addEventListener('click', () => topModal(root));
     root.querySelectorAll('.lic-top-edit').forEach(b => b.onclick = () => topModal(root, state.data.topnotchers.find(t => num(t.topnotcher_id) === num(b.dataset.id))));
     root.querySelectorAll('.lic-top-delete').forEach(b => b.onclick = () => deleteTop(root, num(b.dataset.id)));
@@ -316,7 +343,7 @@
     const titleId = `lic-dialog-title-${++dialogSequence}`;
     const previousFocus = document.activeElement;
     dialog.setAttribute('aria-labelledby', titleId);
-    dialog.innerHTML = `<form method="dialog" class="lic-modal-form"><header><h2 id="${titleId}">${esc(title)}</h2><button type="button" class="lic-close" aria-label="Close dialog">×</button></header><div class="lic-modal-body">${content}<p class="lic-form-error" role="alert" tabindex="-1" hidden></p></div><footer><button type="button" class="btn subtle lic-cancel">Cancel</button><button type="submit" class="btn lic-save">${esc(settings.saveLabel || 'Save changes')}</button></footer></form>`;
+    dialog.innerHTML = `<form method="dialog" class="lic-modal-form" data-editor-form><header><h2 id="${titleId}">${esc(title)}</h2><button type="button" class="lic-close" aria-label="Close dialog">×</button></header><div class="lic-modal-body">${content}<p class="lic-form-error" role="alert" tabindex="-1" hidden></p></div><footer><button type="button" class="btn subtle lic-cancel">Cancel</button><button type="submit" class="btn lic-save">${esc(settings.saveLabel || 'Save changes')}</button></footer></form>`;
     if (settings.destructive) dialog.classList.add('lic-confirm');
     document.body.append(dialog);
     const close = () => dialog.close();
@@ -505,7 +532,7 @@
     });
   }
 
-  O.views.licensure = root => loadPage(root, renderDashboard);
-  O.views['licensure-topnotchers'] = root => loadPage(root, renderTopnotchers);
+  O.views.licensure = loadDashboard;
+  O.views['licensure-topnotchers'] = loadTopnotchers;
   O.views['licensure-manage'] = root => loadPage(root, renderManage);
 })();

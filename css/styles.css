@@ -1,3 +1,10 @@
+.ome-route-status { max-width: 40rem; margin: 2.5rem auto; }
+.ome-route-status p { margin: .75rem 0 1rem; }
+.ome-chart-data { margin-top: 1rem; }
+.ome-chart-data summary { color: var(--brand-dark); font-weight: 600; cursor: pointer; }
+.ome-chart-data .table-wrap { margin-top: .75rem; }
+.ome-chart-data caption { text-align: left; font-weight: 600; }
+
 :root {
   /* MSU – General Santos palette (msugensan.edu.ph) and the OME logo */
   --brand: #720455;
@@ -302,6 +309,7 @@ footer.site .inner { max-width: 1240px; margin: 0 auto; padding: 22px 20px 26px;
 .lic-chart-pair { padding: 14px 20px 20px; }
 .lic-chart-scale-note { margin: 0 0 14px; color: var(--muted); font-size: .85rem; }
 .lic-subnav { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 20px; padding:8px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+.lic-subnav, .ter-section-nav, .fin-subnav { display:none !important; }
 .lic-subnav a { display:inline-flex; align-items:center; min-height:44px; padding:8px 14px; border-radius:7px; color:var(--brand-dark); font-weight:600; text-decoration:none; }
 .lic-subnav a:hover { background:var(--brand-soft); }
 .lic-subnav a[aria-current="page"] { background:var(--brand-dark); color:#fff; }

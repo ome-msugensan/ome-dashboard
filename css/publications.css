@@ -9,6 +9,51 @@
 .pub-year-filter p { margin: 10px 0 0; color: var(--muted); font-size: .85rem; }
 .pub-filter p { margin: 9px 0; }
 .pub-list, .pub-rankings { display: grid; gap: 12px; }
+.pub-record-list { padding: 0; }
+.pub-record-disclosure + .pub-record-disclosure { border-top: 1px solid var(--line); }
+.pub-record-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(110px, .24fr) 12px;
+  gap: 14px;
+  align-items: center;
+  padding: 15px clamp(14px, 2vw, 22px);
+  cursor: pointer;
+  list-style: none;
+  color: var(--brand-dark);
+}
+.pub-record-summary::-webkit-details-marker { display: none; }
+.pub-record-summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.pub-record-disclosure[open] > summary, .pub-record-summary:hover { background: #fbf6fa; }
+.pub-record-disclosure[open] > summary::after { transform: rotate(225deg); }
+.pub-record-summary:focus-visible { outline: 2px solid var(--brand); outline-offset: -3px; }
+.pub-record-title { min-width: 0; }
+.pub-record-title strong { display: block; font: 600 1.05rem/1.35 var(--font-head); }
+.pub-record-title small, .pub-record-hint { color: var(--muted); }
+.pub-record-hint { display: grid; gap: 3px; font-size: .82rem; }
+.pub-record-body { padding: 16px clamp(14px, 2vw, 22px) 20px; }
+.pub-record-metadata { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 14px; margin: 0 0 18px; }
+.pub-record-metadata dt, .pub-record-authors span { color: var(--muted); font-size: .85rem; }
+.pub-record-metadata dd { margin: 2px 0 0; }
+.pub-record-authors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
+.pub-record-authors li { display: grid; gap: 2px; padding: 8px 0; border-top: 1px solid var(--line); }
+.pub-record-body .pub-publication-actions { margin-block-start: 15px; }
+.pub-record-body .pub-publication-actions .btn { min-height: 44px; }
+.pub-primary-filters { grid-template-columns: minmax(0, 2fr) minmax(160px, 1fr); }
+#pub-filter-form .pub-filter-details { margin: 0; padding-top: 0; }
+.pub-result-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; margin: 0 0 12px; }
+@media (max-width: 560px) {
+  .pub-primary-filters { grid-template-columns: minmax(0, 1fr); }
+  .pub-record-summary { grid-template-columns: minmax(0, 1fr) 12px; gap: 5px 14px; }
+  .pub-record-summary::after { grid-column: 2; grid-row: 1; }
+  .pub-record-hint { grid-column: 1; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+}
 .pub-record { padding: 20px 24px; min-width: 0; }
 .pub-record-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; }
 .pub-record h3, .pub-rank h3 { margin: 0; color: var(--brand-dark); overflow-wrap: anywhere; }

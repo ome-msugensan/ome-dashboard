@@ -4,6 +4,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 require_once __DIR__ . '/private/auth.php';
+require_once __DIR__ . '/private/change_history.php';
 require_once __DIR__ . '/private/organization_directory.php';
 function ter_reply(int $status, array $body): void { http_response_code($status); echo json_encode($body, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE); exit; }
 function ter_text(mixed $value, int $max): string {
@@ -94,14 +95,19 @@ try {
             catch (PDOException $e) { if ($e->getCode()==='23000' && (int)($e->errorInfo[1]??0)===1062) { $skipped++; continue; } throw $e; }
         }
         ome_sync_organization_references($db,'ter');
+        if ($saved || $createdPeriod) ome_log_change($db, $user, 'teaching-efficiency', 'import-records', $period);
         $db->commit(); ter_reply(200, ['ok'=>true,'saved'=>$saved,'skipped'=>$skipped,'period_id'=>$period,'period_created'=>$createdPeriod]);
     }
     if ($action === 'save-period') {
         $id = $input['id'] ?? 0; if (!is_int($id) || $id < 0) ter_reply(400, ['error'=>'Invalid reporting period.']);
         $year = ter_text($input['school_year'] ?? null, 20); $semester = ter_text($input['semester'] ?? null, 40);
         if (!preg_match('/^\d{4}-\d{4}$/', $year) || (int)substr($year, 5, 4) !== (int)substr($year, 0, 4) + 1) ter_reply(400, ['error'=>'Enter a school year such as 2025-2026.']);
+        $db->beginTransaction();
+        $operation = $id ? 'edit-period' : 'add-period';
         if ($id) { $q=$db->prepare('SELECT 1 FROM ter_periods WHERE id=?'); $q->execute([$id]); if (!$q->fetchColumn()) ter_reply(404, ['error'=>'Period no longer exists.']); $q=$db->prepare('UPDATE ter_periods SET school_year=?,semester=? WHERE id=?'); $q->execute([$year,$semester,$id]); }
         else { $q = $db->prepare('INSERT INTO ter_periods (school_year, semester) VALUES (?, ?)'); $q->execute([$year,$semester]); $id=(int)$db->lastInsertId(); }
+        ome_log_change($db, $user, 'teaching-efficiency', $operation, $id);
+        $db->commit();
         ter_reply(200, ['ok'=>true, 'id'=>$id]);
     }
     if ($action === 'delete-period') {
@@ -109,7 +115,7 @@ try {
         $db->beginTransaction(); $q=$db->prepare('SELECT id FROM ter_periods WHERE id=? FOR UPDATE'); $q->execute([$id]);
         if (!$q->fetchColumn()) { $db->rollBack(); ter_reply(404, ['error'=>'Period no longer exists.']); }
         $q=$db->prepare('DELETE FROM ter_faculty_records WHERE period_id=?'); $q->execute([$id]);
-        $q=$db->prepare('DELETE FROM ter_periods WHERE id=?'); $q->execute([$id]); $db->commit(); ter_reply(200, ['ok'=>true]);
+        $q=$db->prepare('DELETE FROM ter_periods WHERE id=?'); $q->execute([$id]); ome_log_change($db, $user, 'teaching-efficiency', 'delete-period', $id); $db->commit(); ter_reply(200, ['ok'=>true]);
     }
     if ($action === 'save-record') {
         $id = $input['id'] ?? 0; $period = $input['period_id'] ?? 0;
@@ -156,20 +162,25 @@ try {
             }
             $q = $db->prepare('UPDATE ter_faculty_records SET period_id=?, first_name=?, last_name=?, college=?, department=?, scores_json=? WHERE id=?'); $q->execute([$period,...$values,json_encode($scores),$id]);
             ome_sync_organization_references($db,'ter');
+            ome_log_change($db, $user, 'teaching-efficiency', 'edit-record', $id);
             $db->commit();
             ter_reply(200, ['ok'=>true,'college_updated'=>$collegeUpdated,'department_updated'=>$departmentUpdated]);
-        } else { [$collegeId,$departmentId]=ome_organization_ids($directory,$values[2],$values[3]); if ($collegeId===null || $departmentId===null) ter_reply(400,['error'=>'Choose the college and department from the shared directory.']); $db->beginTransaction(); $q = $db->prepare('INSERT INTO ter_faculty_records (period_id,first_name,last_name,college,department,scores_json) VALUES (?,?,?,?,?,?)'); $q->execute([$period,...$values,json_encode($scores)]); ome_sync_organization_references($db,'ter'); $db->commit(); }
+        } else { [$collegeId,$departmentId]=ome_organization_ids($directory,$values[2],$values[3]); if ($collegeId===null || $departmentId===null) ter_reply(400,['error'=>'Choose the college and department from the shared directory.']); $db->beginTransaction(); $q = $db->prepare('INSERT INTO ter_faculty_records (period_id,first_name,last_name,college,department,scores_json) VALUES (?,?,?,?,?,?)'); $q->execute([$period,...$values,json_encode($scores)]); $newId = (int) $db->lastInsertId(); ome_sync_organization_references($db,'ter'); ome_log_change($db, $user, 'teaching-efficiency', 'add-record', $newId); $db->commit(); }
         ter_reply(200, ['ok'=>true]);
     }
     if ($action === 'delete-record') {
         $id = $input['id'] ?? 0; if (!is_int($id) || $id < 1) ter_reply(400, ['error'=>'Invalid record.']);
+        $db->beginTransaction();
         $q = $db->prepare('DELETE FROM ter_faculty_records WHERE id=?'); $q->execute([$id]); if (!$q->rowCount()) ter_reply(404, ['error'=>'Record no longer exists.']);
+        ome_log_change($db, $user, 'teaching-efficiency', 'delete-record', $id);
+        $db->commit();
         ter_reply(200, ['ok'=>true]);
     }
     ter_reply(404, ['error'=>'Route not found.']);
 } catch (PDOException $e) {
     if (isset($db) && $db->inTransaction()) $db->rollBack();
     error_log('TER database error: ' . $e->getMessage());
+    if ($e->getCode() === '42S02' && str_contains($e->getMessage(), 'ome_change_history')) ter_reply(503, ['error' => 'Install the change history database update before saving changes.']);
     if ($e->getCode() === '23000') ter_reply(409, ['error'=>'This record or reporting period already exists.']);
     ter_reply(503, ['error'=>'Teaching efficiency data is unavailable. Check that the Teaching Efficiency Rating database tables have been imported.']);
 } catch (Throwable $e) { if (isset($db) && $db->inTransaction()) $db->rollBack(); error_log('TER error: ' . $e->getMessage()); ter_reply(500, ['error'=>'Unable to process the request.']); }

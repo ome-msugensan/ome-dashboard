@@ -1,5 +1,5 @@
 // Homepage: highlight cards with charts and Facebook posts.
-// The numbers are stored (not live) so OME staff can correct them; only administrators can edit, via the footer toggle.
+// Public snapshots and posts are editable. Signed-in dashboards supply current summary figures.
 (function () {
   'use strict';
   const MAROON = '#7a0b58', GOLD = '#ffaa0c', BLUSH = '#f0dce9', GRID = '#eadce5', INK = '#2b1026', MUTED = '#6a5565';
@@ -14,7 +14,7 @@
       series: [{ label: '2020', value: 92.6 }, { label: '2021', value: 96.1 }, { label: '2022', value: 94.4 }, { label: '2023', value: 95.9 }, { label: '2024', value: 97.2 }, { label: '2025', value: 37.1 }, { label: '2026', value: 92.8 }]
     },
     publications: { publications: 55, authors: 93, departments: 19, series: [] },
-    annual: { note: 'Annual reports will be posted here once they are ready.' },
+    annual: { note: 'Browse the university’s annual reports and previous editions.' },
     posts: [
       { title: 'OME Branding', desc: 'The new look of the Office of Monitoring and Evaluation.', image: 'img/posts/ome-branding.jpg', href: 'https://www.facebook.com/share/p/18bG3j1skB/' },
       { title: 'Top 5 Academic Departments in Scopus-indexed publications', desc: 'Departments with the highest number of Scopus-indexed publications in 2026.', image: 'img/posts/scopus-departments.jpg', href: 'https://www.facebook.com/share/p/19pkY31X4Q/' },
@@ -25,12 +25,16 @@
   const clone = value => JSON.parse(JSON.stringify(value));
   const esc = text => String(text ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const num = value => Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 });
-  const pct = value => `${+Number(value).toFixed(2)}%`;
+  const pct = value => value == null ? '—' : `${+Number(value).toFixed(2)}%`;
   const ratio = (part, whole) => whole > 0 ? Math.round(part / whole * 1000) / 10 : 0;
   const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 
-  let data = clone(DEFAULTS), canEdit = false, editMode = false, root = null, charts = [], loaded = false, isAdmin = false;
+  let data = clone(DEFAULTS), saved = clone(DEFAULTS), live = {}, canEdit = false, editMode = false, root = null, charts = [], loaded = false, isAdmin = false, signedIn = false;
+  const longDate = value => value ? new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(value + 'T00:00:00Z')) : '';
+  const quarterLabel = value => value ? 'Quarter ' + value.slice(-1) + ', ' + value.slice(0, 4) : 'No reporting quarter';
+  const context = text => text ? `<p class="hp-card-text hp-card-period">${esc(text)}</p>` : '';
+  const snapshot = source => Object.hasOwn(live, source) && !editMode ? 'Current dashboard records' : (data.asOf ? 'Published snapshot · ' + data.asOf : 'Published snapshot');
 
   function merge(saved) {
     const out = clone(DEFAULTS);
@@ -61,7 +65,7 @@
     Chart.defaults.color = MUTED;
     draw('surveys', c => donut(c, data.surveys.score, 100, MAROON, ['Rating', 'Remaining']));
     draw('ter', c => donut(c, data.ter.score, 100, GOLD, ['Average rating', 'Remaining']));
-    draw('kpi', c => donut(c, data.kpi.actuals, data.kpi.kpis, MAROON, ['KPIs with yearly actuals', 'Awaiting actuals']));
+    draw('kpi', c => donut(c, Number(data.kpi.withActuals ?? data.kpi.actuals), Number(data.kpi.kpis), MAROON, ['KPIs with yearly actuals', 'Awaiting actuals']));
     draw('finance', c => {
       const series = data.finance.series;
       charts.push(new Chart(c, { type: 'line', data: { labels: series.map(r => r.label), datasets: [
@@ -102,45 +106,56 @@
     const d = data, l = d.licensure;
     const firstRate = ratio(l.firstPassers, l.firstTakers), overallRate = ratio(l.overallPassers, l.overallTakers);
     const pubSeries = d.publications.series.length > 0;
+    const infra = live.infrastructure;
     const low = d.finance.low, high = d.finance.high;
     return `
       <article class="hp-card" data-card="surveys">${head('Surveys', 'surveys')}
         ${ring('surveys', pct(d.surveys.score), d.surveys.label, `Overall satisfaction rating ${pct(d.surveys.score)}`)}
         <p class="hp-card-title">Overall satisfaction rating</p>
-        <p class="hp-card-text"><span class="hp-pill">${esc(d.surveys.label)}</span> Weighted mean ${esc(d.surveys.mean)} / 5</p>
-        ${more('#/dashboard', 'See more')}</article>
+        <p class="hp-card-text"><span class="hp-pill">${esc(d.surveys.label)}</span> ${d.surveys.mean == null ? 'Awaiting rated responses' : `Weighted mean ${esc(d.surveys.mean)} / 5`}</p>
+        ${context(d.surveys.from ? `${longDate(d.surveys.from)} to ${longDate(d.surveys.to)}` : snapshot('surveys'))}
+        ${more('#/dashboard', 'Open survey dashboard')}</article>
       <article class="hp-card" data-card="ter">${head('Teaching Efficiency Rating', 'ter')}
         ${ring('ter', pct(d.ter.score), 'out of 100', `Average teaching efficiency rating ${pct(d.ter.score)}`)}
         <p class="hp-card-title">Average rating</p>
         <p class="hp-card-text">Across ${num(d.ter.records)} faculty records</p>
-        ${more('#/ter', 'See more', true)}</article>
+        ${context(d.ter.period || snapshot('ter'))}
+        ${more('#/ter' + (d.ter.periodId ? '?period=' + encodeURIComponent(d.ter.periodId) : ''), 'View teaching efficiency results', true)}</article>
       <article class="hp-card" data-card="kpi">${head('University KPIs', 'kpi')}
-        ${ring('kpi', `${num(d.kpi.actuals)}/${num(d.kpi.kpis)}`, 'KPIs with actuals', `${d.kpi.actuals} of ${d.kpi.kpis} KPIs have yearly actuals recorded`)}
+        ${ring('kpi', `${num(d.kpi.withActuals ?? d.kpi.actuals)}/${num(d.kpi.kpis)}`, 'KPIs with actuals', `${d.kpi.withActuals ?? d.kpi.actuals} of ${d.kpi.kpis} KPIs have yearly actuals recorded`)}
         <p class="hp-card-title">${num(d.kpi.directions)} strategic directions</p>
         <p class="hp-card-text">${num(d.kpi.kpis)} KPIs monitored, ${num(d.kpi.actuals)} yearly actuals recorded</p>
-        ${more('#/kpi', 'See more')}</article>
+        ${context(d.kpi.firstYear ? (d.kpi.firstYear === d.kpi.lastYear ? String(d.kpi.firstYear) : `${d.kpi.firstYear}–${d.kpi.lastYear}`) : snapshot('kpi'))}
+        ${more('#/kpi', 'Explore university indicators')}</article>
       <article class="hp-card hp-wide" data-card="finance">${head('Financial Performance', 'finance')}
         <p class="hp-card-title">${esc(d.finance.headline)}</p>
-        <div class="hp-line"><canvas role="img" aria-label="Share of appropriation released each year: ${d.finance.series.map(r => `${r.label} ${r.value}%`).join(', ')}"></canvas></div>
+        <div class="hp-line"><canvas role="img" aria-label="Share of appropriation released each year: ${esc(d.finance.series.map(r => `${r.label} ${r.value}%`).join(', '))}"></canvas></div>
         <p class="hp-card-text">Share of the appropriation released each year. The shaded band marks ${low}–${high}%.</p>
-        ${more('#/finance', 'See more')}</article>
+        ${context(d.finance.coverage || snapshot('finance'))}
+        ${more('#/finance', 'Explore financial performance')}</article>
       <article class="hp-card" data-card="publications">${head('Publications', 'publications')}
         <p class="hp-card-title">Scopus-indexed research</p>
         <div class="hp-stats">${stat(num(d.publications.publications), 'Distinct publications')}${stat(num(d.publications.authors), 'Contributing authors')}${stat(num(d.publications.departments), 'Departments / laboratories')}</div>
         ${pubSeries ? '<div class="hp-line hp-line-short"><canvas role="img" aria-label="Publications per year"></canvas></div>' : ''}
-        ${more('#/publications-dashboard', 'See more')}</article>
+        ${context(live.publications && !editMode ? 'MSU–General Santos · All publication years' : snapshot('publications'))}
+        ${more('#/publications-dashboard', 'Open publications dashboard')}</article>
       <article class="hp-card hp-full" data-card="licensure">${head('Licensure Performance', 'licensure')}
         <div class="hp-licensure">
           <div class="hp-bars"><canvas role="img" aria-label="Takers and passers: first-time ${num(l.firstTakers)} and ${num(l.firstPassers)}, all takers ${num(l.overallTakers)} and ${num(l.overallPassers)}"></canvas></div>
           <div class="hp-licensure-text">
             <p class="hp-card-title">${num(l.programs)} programs with examination records</p>
             <p class="hp-card-text">${num(l.periods)} matching examination periods, MSU-GSC takers</p>
-            <div class="hp-stats">${stat(num(l.firstTakers), 'First-time takers')}${stat(num(l.firstPassers), `First-time passers (${pct(firstRate)})`)}${stat(num(l.overallTakers), 'Overall takers')}${stat(num(l.overallPassers), `Overall passers (${pct(overallRate)})`)}</div>
-            ${more('#/licensure', 'See more')}
+            <div class="hp-stats">${stat(num(l.firstTakers), 'First-time takers')}${stat(num(l.firstPassers), `First-time passers${l.firstTakers > 0 ? ' (' + pct(firstRate) + ')' : ''}`)}${stat(num(l.overallTakers), 'Overall takers')}${stat(num(l.overallPassers), `Overall passers${l.overallTakers > 0 ? ' (' + pct(overallRate) + ')' : ''}`)}</div>
+            ${context(live.licensure && !editMode ? 'All exam periods for active programs' : snapshot('licensure'))}
+            ${more('#/licensure?program=all', 'Compare licensure results')}
           </div>
         </div></article>
+      <article class="hp-card hp-full hp-strip" data-card="infrastructure">
+        <span class="hp-card-kind">Infrastructure Projects</span>
+        <p class="hp-card-text">${infra?.period ? `${num(infra.projects)} project records · ${num(infra.completed || 0)} at 100% physical progress · ${quarterLabel(infra.period)}` : 'Browse quarterly project progress, spending, and targets.'}</p>
+        ${more('#/infrastructure' + (infra?.period ? '?quarter=' + encodeURIComponent(infra.period) : ''), 'Open infrastructure dashboard')}</article>
       <article class="hp-card hp-full hp-strip" data-card="annual">${head('Annual Reports', 'annual')}
-        <p class="hp-card-text">${esc(d.annual.note)}</p>${more('#/annual-report', 'See more')}</article>`;
+        <p class="hp-card-text">${esc(live.annual && !editMode ? (Number(live.annual.reports) ? `${num(live.annual.reports)} reports registered with OME · Most recent reporting year ${live.annual.latestYear}` : 'Browse the annual report collection.') : d.annual.note)}</p>${more('#/annual-report', 'Browse annual reports')}</article>`;
   }
 
   function posts() {
@@ -155,8 +170,20 @@
   function render() {
     const host = root.querySelector('#hp-cards');
     if (!loaded) { host.innerHTML = '<p class="hp-empty" role="status">Loading highlights…</p>'; return; }
+    data = clone(saved);
+    if (signedIn && !editMode) {
+      for (const key of ['surveys', 'ter', 'kpi', 'licensure', 'publications']) {
+        if (live[key]) Object.assign(data[key], live[key]);
+      }
+      const source = window.OMEFinanceFigures;
+      if (source) Object.assign(data.finance, {
+        headline: 'Annual allotment release rates',
+        coverage: 'Fiscal years 2020–2025 · 2026 through July',
+        series: source.years.map((year, i) => ({ label: String(year), value: +(source.release.allot[i] / source.release.approp[i] * 100).toFixed(1) }))
+      });
+    }
     host.innerHTML = cards();
-    root.querySelector('#hp-asof').textContent = data.asOf ? `Figures as of ${data.asOf}` : '';
+    root.querySelector('#hp-asof').textContent = signedIn && !editMode ? 'Reporting periods are shown on each card' : (data.asOf ? `Published snapshot · ${data.asOf}` : '');
     root.querySelector('.hp').classList.toggle('hp-editing', canEdit && editMode);
     const toggle = root.querySelector('#hp-mode');
     if (toggle) {
@@ -165,6 +192,9 @@
     }
     root.querySelector('#hp-banner').hidden = !(canEdit && editMode);
     drawAll();
+    if (!window.Chart && window.OMESections) {
+      window.OMESections.charts().then(available => { if (available && host.isConnected) drawAll(); });
+    }
     posts();
   }
 
@@ -197,8 +227,8 @@
     const response = await fetch('/home_api.php?action=save', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: next }) });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || `Could not save (${response.status})`);
-    data = merge(result.content);
-    render();
+    saved = merge(result.content);
+    if (root?.querySelector('#hp-cards')) render();
   }
 
   function dialog(title, bodyHtml, onSave) {
@@ -273,12 +303,12 @@
     if (!window.confirm('Put every homepage figure and post back to the original values?')) return;
     const response = await fetch('/home_api.php?action=reset', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     if (!response.ok) { window.alert('Could not reset the homepage figures.'); return; }
-    data = clone(DEFAULTS); render();
+    saved = clone(DEFAULTS); render();
   }
 
   /* ---------- public entry ---------- */
   async function mount(rootEl, options) {
-    root = rootEl; isAdmin = Boolean(options && options.isAdmin); editMode = false; loaded = false; canEdit = false;
+    root = rootEl; isAdmin = Boolean(options?.isAdmin); signedIn = Boolean(options?.signedIn); editMode = false; loaded = false; canEdit = false;
     render();
     if (root.dataset.hpBound) return load();
     root.dataset.hpBound = '1';
@@ -295,13 +325,20 @@
   }
 
   async function load() {
+    const current = root.querySelector('#hp-cards');
+    let result = {};
     try {
       const response = await fetch('/home_api.php?action=data', { credentials: 'same-origin', cache: 'no-store' });
-      if (response.ok) { const result = await response.json(); canEdit = Boolean(result.canEdit); data = merge(result.content); }
-    } catch (failure) { console.error('Homepage figures could not be loaded; showing the original values.', failure); }
+      if (response.ok) result = await response.json();
+    } catch (failure) { console.error('Homepage figures could not be loaded.', failure); }
+    if (!current?.isConnected || current !== root?.querySelector('#hp-cards')) return;
+    canEdit = Boolean(result.canEdit);
+    saved = merge(result.content);
+    live = result.summary || {};
     loaded = true;
-    if (root.isConnected) render();
+    render();
   }
 
-  window.OMEHome = { mount };
+  function unmount() { charts.forEach(chart => chart.destroy()); charts = []; }
+  window.OMEHome = { mount, unmount };
 })();

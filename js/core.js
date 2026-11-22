@@ -41,14 +41,13 @@
     aliases: {}               // office name -> reporting name
   };
 
-  const seed = window.OME_BOOTSTRAP;
-  const form = seed.form;
-  // Domain office -> its sub-offices or departments, in the order of the Google Form.
-  const hierarchy = {};
-  form.structure.forEach(s => { hierarchy[s.office] = s.units; });
+  let scope = '';
+  let user = window.OME_BOOTSTRAP?.user || null;
+  let requests = new Map();
+  const chartCleanups = new Set();
   const UNIT_COLS = 15; // export columns P..AD hold the sub-office answer of form sections 1..15
 
-  let state = seed;
+  let state = window.OME_BOOTSTRAP || {};
   async function request(path, method = 'GET', body) {
     const res = await fetch(path, {
       method, credentials: 'same-origin', cache: 'no-store',
@@ -61,32 +60,59 @@
   }
   async function mutate(path, method, body) {
     const result = await request(path, method, body);
-    try { state = await request('/api.php?action=bootstrap'); }
-    catch (error) {
+    const current = state;
+    requests = new Map();
+    try {
+      if (scope) {
+        const refreshed = Store.loadSurvey(scope);
+        const next = await refreshed;
+        if (state === current && requests.get(scope) === refreshed) Store.useSurvey(next);
+      }
+    } catch (error) {
       console.error('Saved, but could not refresh the latest data:', error);
-      setTimeout(() => location.reload(), 1500);
+      if (state === current) setTimeout(() => window.dispatchEvent(new Event('ome:survey-refresh')), 0);
     }
     return result;
   }
 
   const Store = {
-    SQD, THEMES, form, lists: seed.lists, hierarchy, structure: form.structure,
-    unitKind(office) { const s = form.structure.find(x => x.office === office); return s && s.unitKind; },
+    SQD, THEMES,
+    get form() { return state.form; },
+    get lists() { return state.lists; },
+    get structure() { return state.form?.structure || []; },
+    get hierarchy() { return Object.fromEntries(this.structure.map(item => [item.office, item.units])); },
+    unitKind(office) { return this.structure.find(item => item.office === office)?.unitKind; },
+    setUser(value) { user = value; },
+    loadSurvey(key) {
+      const cache = requests;
+      if (!cache.has(key)) {
+        const loading = request('/api.php?action=bootstrap&scope=' + encodeURIComponent(key)).then(data => ({ scope: key, data }));
+        cache.set(key, loading);
+        loading.catch(() => cache.delete(key));
+      }
+      return cache.get(key);
+    },
+    useSurvey(loaded) { scope = loaded.scope; state = loaded.data; },
+    clearSurveyCache() { requests.clear(); },
     get settings() { return Object.assign({}, DEFAULT_SETTINGS, state.settings || {}); },
-    get authenticated() { return Boolean(state.authenticated); },
-    get user() { return state.user || null; },
+    get authenticated() { return user?.role === 'admin'; },
+    get user() { return user; },
     async login(email, password) { return mutate('/api.php?action=login', 'POST', { email, password }); },
     async logout() { return mutate('/api.php?action=logout', 'POST'); },
-    async respondentDetails() { return request('/api.php?action=respondents'); },
+    async respondentDetails(offset = 0) { return request('/api.php?action=respondents&offset=' + offset); },
     async saveSettings(s) { return mutate('/api.php?action=save-settings', 'POST', s); },
     async resetSettings() { return mutate('/api.php?action=reset-settings', 'POST'); },
 
-    baseRows() { return state.baseRows || []; },
-    submissions() { return state.submissions || []; },
-    all() {
-      const alias = this.settings.aliases;
-      return this.baseRows().concat(this.submissions()).map(r => alias[r.office] ? Object.assign({}, r, { office: alias[r.office], originalOffice: r.office }) : r);
+    surveyCounts() { return state.counts || { base: 0, submissions: 0 }; },
+    surveyOffices() { return state.offices || []; },
+    async surveyValidation() { return this.applyAliases((await request('/api.php?action=survey-validation')).rows); },
+    async siteSubmissions() { return (await request('/api.php?action=site-submissions')).rows; },
+    applyAliases(rows) {
+      const aliases = this.settings.aliases;
+      return rows.map(row => Object.hasOwn(aliases, row.office) && aliases[row.office] ?
+        { ...row, office: aliases[row.office], originalOffice: row.office } : row);
     },
+    all() { return this.applyAliases(state.groups || [...(state.baseRows || []), ...(state.submissions || [])]); },
     async addSubmission(rec) { return mutate('/api.php?action=submissions', 'POST', rec); },
     async replaceImported(rows, meta) { return mutate('/api.php?action=import', 'POST', { rows, source: meta.source }); },
     importMeta() { return state.importMeta || {}; },
@@ -98,7 +124,7 @@
   };
 
   /* ---------- Periods ---------- */
-  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function periodKey(date, type) {
     const y = date.slice(0, 4), m = +date.slice(5, 7);
     if (type === 'year') return y;
@@ -115,23 +141,27 @@
    * Weighted mean = Σ(f × r) / N: each rating r (1-5) times how many clients gave it (f),
    * divided by the number of ratings N (N/A excluded). CSS score (%) = weighted mean ÷ 5 × 100.
    * The overall score uses SQD1-SQD10; SQD0 ("I am satisfied…") is reported on its own. */
-  const SCORED = SQD.map((q, i) => i).filter(i => i > 0);
+  const countResponses = rows => rows.reduce((count, row) => count + (row.count ?? 1), 0);
 
   function summarize(rows) {
     const items = SQD.map(() => ({ counts: [0, 0, 0, 0, 0, 0], n: 0, sum: 0 })); // counts[0] = N/A
-    let allN = 0, allSum = 0, satClients = 0, satBase = 0;
     for (const r of rows) {
-      r.sqd.forEach((v, i) => {
-        const it = items[i];
-        it.counts[v]++;
-        if (v > 0) { it.n++; it.sum += v; if (SCORED.includes(i)) { allN++; allSum += v; } }
-      });
-      if (r.sqd[0] > 0) { satBase++; if (r.sqd[0] >= 4) satClients++; }
+      if (r.ratings) r.ratings.forEach((counts, i) => counts.forEach((n, value) => { items[i].counts[value] += n; }));
+      else r.sqd.forEach((value, i) => { items[i].counts[value]++; });
     }
+    for (const item of items) {
+      item.n = item.counts.slice(1).reduce((n, count) => n + count, 0);
+      item.sum = item.counts.reduce((sum, count, value) => sum + count * value, 0);
+    }
+    const scored = items.slice(1);
+    const allN = scored.reduce((n, item) => n + item.n, 0);
+    const allSum = scored.reduce((sum, item) => sum + item.sum, 0);
+    const satBase = items[0].n;
+    const satClients = items[0].counts[4] + items[0].counts[5];
     items.forEach(it => { it.mean = it.n ? it.sum / it.n : null; it.pct = it.n ? it.mean / 5 * 100 : null; });
     const mean = allN ? allSum / allN : null;
     return {
-      n: rows.length, items,
+      n: countResponses(rows), items,
       mean,                                        // overall weighted mean of SQD1-SQD10, 1-5
       css: mean == null ? null : mean / 5 * 100,   // CSS score: weighted mean as a percentage
       satisfiedPct: satBase ? satClients / satBase * 100 : null // % of clients who agreed with SQD0
@@ -210,7 +240,7 @@
     const issues = { badDate: 0, missingRatings: 0, outOfRange: 0, duplicates: 0, routed: 0, unknownOffice: [], wrongColumns: header.length < 42 };
     if (issues.wrongColumns) return { rows: [], issues, total: body.length, header };
     const seen = new Set(), out = [];
-    const struct = form.structure;
+    const struct = Store.structure;
     body.forEach((x, idx) => {
       const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec((x[0] || '').trim());
       if (!m) { issues.badDate++; return; }
@@ -236,7 +266,7 @@
       const ix = (list, v) => list.indexOf((v || '').trim());
       out.push({
         id: 'i' + idx, date, office, unit, gender: (x[6] || '').trim(), type: (x[7] || '').trim(),
-        cc1: ix(seed.lists.cc1, x[10]), cc2: ix(seed.lists.cc2, x[11]), cc3: ix(seed.lists.cc3, x[12]),
+        cc1: ix(Store.lists.cc1, x[10]), cc2: ix(Store.lists.cc2, x[11]), cc3: ix(Store.lists.cc3, x[12]),
         sqd: raw.map(v => /^[1-5]$/.test(v) ? +v : 0), comment, routed, source: 'import'
       });
     });
@@ -262,5 +292,34 @@
     return rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',')).join('\n');
   }
 
-  window.OME = { Store, SQD, THEMES, summarize, band, groupBy, filterRows, periodsOf, periodKey, periodLabel, themesOf, commentsWithThemes, importForms, fmt, esc, downloadText, toCSV };
+  function chartData(canvas, { labels, datasets }, title) {
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', title);
+    const table = document.createElement('details');
+    table.className = 'ome-chart-data';
+    table.innerHTML = `<summary>View chart data</summary><div class="table-wrap"><table>
+      <caption>${esc(title)}</caption><thead><tr><th scope="col">Category</th>${datasets.map(series => `<th scope="col">${esc(series.label || 'Value')}</th>`).join('')}</tr></thead>
+      <tbody>${labels.map((label, i) => `<tr><th scope="row">${esc(label)}</th>${datasets.map(series => `<td>${esc(series.data[i] ?? '—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    canvas.parentElement.after(table);
+    if (!window.Chart) { canvas.parentElement.hidden = true; table.open = true; }
+  }
+
+  function readFilters(defaults) {
+    const params = new URLSearchParams(location.hash.split('?')[1]);
+    return Object.fromEntries(Object.entries(defaults).map(([key, value]) => [key, params.get(key) ?? value]));
+  }
+
+  function writeFilters(values) {
+    const [route, query] = location.hash.split('?');
+    const params = new URLSearchParams(query);
+    for (const [key, value] of Object.entries(values)) {
+      if (value) params.set(key, value);
+      else params.delete(key);
+    }
+    const next = params.size ? route + '?' + params : route;
+    if (next !== location.hash) history.replaceState(history.state, '', next);
+  }
+
+  window.OME = { Store, SQD, THEMES, views: {}, summarize, countResponses, chartData, readFilters, writeFilters,
+    addChartCleanup: cleanup => chartCleanups.add(cleanup), clearCharts: () => chartCleanups.forEach(cleanup => cleanup()), band, groupBy, filterRows, periodsOf, periodKey, periodLabel, themesOf, commentsWithThemes, importForms, fmt, esc, downloadText, toCSV };
 })();
