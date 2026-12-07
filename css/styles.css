@@ -192,7 +192,7 @@ textarea { width: 100%; min-height: 90px; resize: vertical; }
 table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); background: #fafbfc; }
-td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.num, th.num { text-align: center; font-variant-numeric: tabular-nums; }
 /* Center column headings consistently while leaving row labels and data unchanged. */
 table thead th, table thead td, table th[scope="col"], table th[scope="colgroup"] { text-align: center !important; }
 tr.total td { font-weight: 700; background: #fafbfc; }

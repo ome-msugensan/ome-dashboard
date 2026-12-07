@@ -2,7 +2,7 @@
   'use strict';
 
   function moreFilters(fields, open = false) {
-    return `<details class="ome-more-filters" ${open ? 'open' : ''}><summary>More filters</summary><div class="ome-filter-fields">${fields}</div></details>`;
+    return `<details class="ome-more-filters" ${open ? 'open' : ''}><summary>More Filters</summary><div class="ome-filter-fields">${fields}</div></details>`;
   }
 
   function context(count, filters = []) {
@@ -67,7 +67,7 @@
       summary.className = 'ome-editor-errors';
       summary.tabIndex = -1;
       summary.setAttribute('aria-label', 'Fields to check');
-      summary.innerHTML = '<h3>Check these fields</h3><ul></ul>';
+      summary.innerHTML = '<h3>Check These Fields</h3><ul></ul>';
       const body = form.querySelector('.infra-fields, .lic-modal-body, .kpi-dialog-body, #ter-edit-fields, .directory-dialog-body');
       if (body) body.prepend(summary);
       else {

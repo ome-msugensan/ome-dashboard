@@ -62,6 +62,9 @@
 .kpi-manage-help { margin: 0 0 12px; color: var(--muted); font-size: .86rem; }
 .kpi-manage-year-list { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .kpi-manage-year-heading, .kpi-manage-year-row { display: grid; grid-template-columns: minmax(65px, .5fr) minmax(0, 1.2fr) minmax(0, 1.5fr) auto; align-items: center; gap: 14px; padding: 10px 14px; }
+@media (min-width: 701px) {
+  .kpi-manage-year-list[data-read-only] :is(.kpi-manage-year-heading, .kpi-manage-year-row) { grid-template-columns: minmax(65px, .5fr) minmax(0, 1.2fr) minmax(0, 1.5fr); }
+}
 .kpi-manage-year-heading { background: var(--brand-soft); color: var(--brand-dark); font: 700 .75rem var(--font-head); text-transform: uppercase; letter-spacing: .03em; }
 .kpi-manage-year-row { min-height: 66px; border-top: 1px solid var(--line); }
 .kpi-manage-year-row:nth-child(odd) { background: #fcf9fb; }

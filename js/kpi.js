@@ -112,30 +112,29 @@
   }
   function manageGroup(group) {
     const { direction, indicators } = group;
-    return `<section class="kpi-manage-group" aria-labelledby="kpi-manage-${Number(direction.direction_id)}"><header><div><span class="kpi-eyebrow">Strategic Direction ${Number(direction.direction_number)}</span><h3 id="kpi-manage-${Number(direction.direction_id)}">${esc(direction.title)}</h3><span class="kpi-direction-count">${indicators.length} KPI${indicators.length === 1 ? '' : 's'}</span></div><button class="btn ghost kpi-edit-direction" type="button" data-id="${Number(direction.direction_id)}">Edit Direction</button></header>
+    const canEdit = state.data.canEdit;
+    return `<section class="kpi-manage-group" aria-labelledby="kpi-manage-${Number(direction.direction_id)}"><header><div><span class="kpi-eyebrow">Strategic Direction ${Number(direction.direction_number)}</span><h3 id="kpi-manage-${Number(direction.direction_id)}">${esc(direction.title)}</h3><span class="kpi-direction-count">${indicators.length} KPI${indicators.length === 1 ? '' : 's'}</span></div>${canEdit ? `<button class="btn ghost kpi-edit-direction" type="button" data-id="${Number(direction.direction_id)}">Edit Direction</button>` : ''}</header>
       <div class="kpi-manage-items">${indicators.map(item => {
-        return `<details class="kpi-manage-item" ${Number(state.openIndicatorId) === Number(item.indicator_id) ? 'open' : ''}><summary><strong>${esc(item.indicator_name)}</strong><span>View and edit annual values</span></summary>
-          <div class="kpi-manage-item-body"><p class="kpi-manage-help">Existing targets are shown below. Edit a year if its approved target changes or you need to record an accomplishment.</p><div class="kpi-manage-year-list"><div class="kpi-manage-year-heading" aria-hidden="true"><span>Year</span><span>Target</span><span>Actual accomplishment</span><span></span></div>${availableYears().map(year => {
+        return `<details class="kpi-manage-item" ${Number(state.openIndicatorId) === Number(item.indicator_id) ? 'open' : ''}><summary><strong>${esc(item.indicator_name)}</strong><span>${canEdit ? 'View and edit annual values' : 'View annual values'}</span></summary>
+          <div class="kpi-manage-item-body">${canEdit ? '<p class="kpi-manage-help">Existing targets are shown below. Edit a year if its approved target changes or you need to record an accomplishment.</p>' : ''}<div class="kpi-manage-year-list"${canEdit ? '' : ' data-read-only'}><div class="kpi-manage-year-heading" aria-hidden="true"><span>Year</span><span>Target</span><span>Actual accomplishment</span>${canEdit ? '<span></span>' : ''}</div>${availableYears().map(year => {
             const record = yearly(item, year);
-            return `<div class="kpi-manage-year-row"><strong class="kpi-manage-year">${year}</strong><div class="kpi-manage-value"><span class="kpi-manage-mobile-label">Target</span>${text(record?.target_value)}</div><div class="kpi-manage-value"><span class="kpi-manage-mobile-label">Actual accomplishment</span>${text(record?.actual_value)}${record?.actual_as_of ? `<small>As of ${esc(record.actual_as_of)}</small>` : ''}</div><button class="btn ghost kpi-edit-year" type="button" data-id="${Number(item.indicator_id)}" data-year="${year}" aria-label="Edit ${year} target and actual for ${esc(item.indicator_name)}">Edit ${year}</button></div>`;
-          }).join('')}</div><div class="kpi-manage-actions"><button class="btn ghost kpi-edit-indicator" type="button" data-id="${Number(item.indicator_id)}" aria-label="Edit details for ${esc(item.indicator_name)}">Edit KPI details</button><button class="btn ghost kpi-add-year" type="button" data-id="${Number(item.indicator_id)}" aria-label="Add another year for ${esc(item.indicator_name)}">Add another year</button></div></div></details>`;
+            return `<div class="kpi-manage-year-row"><strong class="kpi-manage-year">${year}</strong><div class="kpi-manage-value"><span class="kpi-manage-mobile-label">Target</span>${text(record?.target_value)}</div><div class="kpi-manage-value"><span class="kpi-manage-mobile-label">Actual accomplishment</span>${text(record?.actual_value)}${record?.actual_as_of ? `<small>As of ${esc(record.actual_as_of)}</small>` : ''}</div>${canEdit ? `<button class="btn ghost kpi-edit-year" type="button" data-id="${Number(item.indicator_id)}" data-year="${year}" aria-label="Edit ${year} target and actual for ${esc(item.indicator_name)}">Edit ${year}</button>` : ''}</div>`;
+          }).join('')}</div>${canEdit ? `<div class="kpi-manage-actions"><button class="btn ghost kpi-edit-indicator" type="button" data-id="${Number(item.indicator_id)}" aria-label="Edit details for ${esc(item.indicator_name)}">Edit KPI details</button><button class="btn ghost kpi-add-year" type="button" data-id="${Number(item.indicator_id)}" aria-label="Add another year for ${esc(item.indicator_name)}">Add another year</button></div>` : ''}</div></details>`;
       }).join('')}</div></section>`;
   }
   function renderManage(root) {
-    if (!state.data.canEdit) {
-      root.innerHTML = `${head('Manage University KPI Data', 'OME administrator access is required.')}<div class="card"><p>You do not have permission to edit University KPI records.</p><a class="btn" href="#/kpi">View dashboard</a></div>`;
-      return;
-    }
+    const canEdit = state.data.canEdit;
     const groups = filtered();
     const shown = groups.reduce((sum, group) => sum + group.indicators.length, 0);
-    root.innerHTML = `${head('Manage University KPI Data', 'Maintain KPI details and record each year’s target, actual, reporting date, and evidence.', '<button class="btn" id="kpi-add" type="button">Add KPI</button>')}${notice()}
-      <section class="ome-filter-panel" aria-label="Find a KPI to edit"><div><span class="kpi-eyebrow">Data management</span><h3>Find a KPI Record</h3><p class="muted small">Open a KPI to edit a target and actual within its year. Add another year when the plan extends.</p></div>
+    root.innerHTML = `${head('Manage University KPI Data', canEdit ? 'Maintain KPI details and record each year’s target, actual, reporting date, and evidence.' : 'Read-only access to KPI targets and accomplishments.', canEdit ? '<button class="btn" id="kpi-add" type="button">Add KPI</button>' : '')}${notice()}
+      <section class="ome-filter-panel" aria-label="Find a KPI record"><div><span class="kpi-eyebrow">Data management</span><h3>Find a KPI Record</h3><p class="muted small">${canEdit ? 'Open a KPI to edit a target and actual within its year. Add another year when the plan extends.' : 'Open a KPI to see its reported annual targets and actuals.'}</p></div>
         <div class="ome-filter-fields"><label>Strategic direction<select id="kpi-direction-filter">${directionOptions()}</select></label>
           <label>Search KPI or Remarks<input id="kpi-search" type="search" value="${esc(state.search)}" placeholder="Search Indicators" autocomplete="off"></label></div>
         ${OMEUI.context(`Showing ${shown} of ${state.data.indicators.length} KPIs`, [state.data.directions.find(direction => String(direction.direction_id) === state.direction)?.title || 'All strategic directions', state.search ? `Search “${state.search.trim()}”` : ''])}</section>
       ${summary()}
       <div class="kpi-manage-groups">${groups.length ? groups.map(manageGroup).join('') : '<div class="card kpi-empty">No KPI records match those filters.</div>'}</div>`;
     bindFilters(root, renderManage);
+    if (!canEdit) return;
     root.querySelector('#kpi-add').onclick = () => indicatorDialog(root);
     root.querySelectorAll('.kpi-edit-indicator').forEach(button => button.onclick = () =>
       indicatorDialog(root, state.data.indicators.find(item => Number(item.indicator_id) === Number(button.dataset.id))));

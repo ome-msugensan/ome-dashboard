@@ -96,6 +96,17 @@ dialog [data-editor-form] :is(input, select, textarea):focus-visible { outline: 
 .ome-editor-errors a { color: inherit; text-decoration: underline; }
 [data-editor-form] [aria-invalid="true"] { border-color: var(--bad); }
 
+/* Numerical values and the headings of numerical table columns share one alignment. */
+body .ome-numeric, body .ome-numeric-column, body :is(td, th).num,
+body input[type="number"], body .ome-numeric-column :is(button, a) {
+  text-align: center !important;
+  font-variant-numeric: tabular-nums;
+}
+
+body .ome-affiliation, body .ome-affiliation :is(button, a) {
+  text-align: center !important;
+}
+
 @media (width < 1000px) {
   .topbar-inner { padding-block: 5px; }
   .section-links > :is(a, button) { min-height: 44px; }
