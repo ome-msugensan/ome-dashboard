@@ -435,3 +435,13 @@
 .pub-archive-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
 .pub-archive-actions .pub-archive-delete { color:#a21d22; border-color:#c97478; }
 .pub-archive-actions .pub-archive-delete:hover { background:#fff1f1; }
+
+#pub-history { margin-block: 1rem; }
+#pub-history > summary { cursor: pointer; color: var(--brand); font-weight: 700; }
+.pub-log-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-block: .75rem; }
+.pub-log-content > .table-wrap > table { min-width: 48rem; }
+.pub-log-content td { vertical-align: top; }
+.pub-log-detail section { padding: .6rem; }
+.pub-log-detail h4 { margin: 0 0 .5rem; }
+.pub-log-detail table { table-layout: fixed; overflow-wrap: anywhere; }
+.pub-log-detail td { white-space: pre-line; }

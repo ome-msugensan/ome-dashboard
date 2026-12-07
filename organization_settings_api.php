@@ -3,20 +3,23 @@ declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff');
 require_once __DIR__.'/private/auth.php';
 require_once __DIR__.'/private/change_history.php';
+require_once __DIR__.'/private/publication_history.php';
 require_once __DIR__.'/private/organization_directory.php';
 function directory_reply(int $status,array $data): never { http_response_code($status); echo json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE); exit; }
 try {
   $config=require __DIR__.'/private/config.php';
   $db=new PDO(sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4',$config['db_host'],$config['db_port'],$config['db_name']),$config['db_user'],$config['db_password'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false]);
-  $user=ome_current_user($db); if (!$user) directory_reply(401,['error'=>'Please sign in.']); if ($user['role']!=='admin') directory_reply(403,['error'=>'Administrator access is required.']);
+  $user=ome_current_user($db); if (!$user) directory_reply(401,['error'=>'Please sign in.']);
+  $canEdit=$user['role']==='admin';
   $method=$_SERVER['REQUEST_METHOD']??'GET'; $action=$_GET['action']??'';
   if ($method==='GET' && $action==='data') {
     $directory=ome_organization_directory($db);
     $faculty=$db->query('SELECT r.id,r.first_name,r.last_name,r.college,r.department,r.period_id,p.school_year,p.semester FROM ter_faculty_records r JOIN ter_periods p ON p.id=r.period_id ORDER BY r.last_name,r.first_name,p.school_year DESC,p.semester DESC')->fetchAll();
     foreach($faculty as &$row) [$row['college'],$row['department']]=ome_organization_names($directory,$row['college'],$row['department']); unset($row);
-    directory_reply(200,['directory'=>$directory,'faculty'=>$faculty]);
+    directory_reply(200,['directory'=>$directory,'faculty'=>$faculty,'canEdit'=>$canEdit]);
   }
   if ($method!=='POST') directory_reply(404,['error'=>'Route not found.']);
+  if (!$canEdit) directory_reply(403,['error'=>'Administrator access is required.']);
   if (($_SERVER['HTTP_ORIGIN']??'')!==rtrim((string)($config['app_origin']??''),'/')) directory_reply(403,['error'=>'Request origin is not allowed.']);
   if (!str_starts_with(strtolower($_SERVER['CONTENT_TYPE']??''),'application/json')) directory_reply(415,['error'=>'JSON required.']);
   $raw=file_get_contents('php://input'); if ($raw===false || strlen($raw)>10000) directory_reply(413,['error'=>'Request is too large.']); $input=json_decode($raw,true); if (!is_array($input)) directory_reply(400,['error'=>'Invalid request.']);
@@ -36,6 +39,7 @@ try {
     if (!is_int($id)||$id<1||!is_int($collegeId)||!is_int($departmentId)||$collegeId<1||$departmentId<1||$first===''||$last===''||(function_exists('mb_strlen')?mb_strlen($first,'UTF-8'):strlen($first))>150||(function_exists('mb_strlen')?mb_strlen($last,'UTF-8'):strlen($last))>150||!is_array($original)||!is_string($original['first_name']??null)||!is_string($original['last_name']??null)||!is_array($faculty)||!is_array($publications)||count($faculty)>1000||count($publications)>1000) directory_reply(400,['error'=>'Enter valid details and review the matching records.']);
     $q=$db->prepare('SELECT c.name AS college,d.name AS department FROM ome_colleges c JOIN ome_departments d ON d.college_id=c.id WHERE c.id=? AND d.id=? AND c.active=1 AND d.active=1'); $q->execute([$collegeId,$departmentId]); $org=$q->fetch(); if (!$org) directory_reply(400,['error'=>'Select a valid college and its department.']);
     $oldFirst=$original['first_name']; $oldLast=$original['last_name']; $forward=$oldFirst.' '.$oldLast; $reverse=$oldLast.', '.$oldFirst; $seen=[]; $anchor=false;
+    if ($publications) pub_history_ready($db);
     $db->beginTransaction();
     $read=$db->prepare('SELECT id,first_name,last_name,college,department FROM ter_faculty_records WHERE id=? FOR UPDATE');
     $write=$db->prepare('UPDATE ter_faculty_records SET first_name=?,last_name=?,college=?,department=?,organization_college_id=?,organization_department_id=? WHERE id=?');
@@ -47,6 +51,8 @@ try {
       $write->execute([$first,$last,$org['college'],$org['department'],$collegeId,$departmentId,$rowId]);
     }
     if (!$anchor) throw new DomainException('The original faculty record must remain selected.');
+    $publicationIds = array_column($publications, 'id');
+    $before = pub_snapshot($db, $publicationIds);
     $read=$db->prepare('SELECT id,author_name,school,college,department,publication_title,publication_date FROM scopus_publications WHERE id=? FOR UPDATE');
     $write=$db->prepare('UPDATE scopus_publications SET author_name=?,college=?,department=?,organization_college_id=?,organization_department_id=? WHERE id=?');
     foreach($publications as $entry) {
@@ -58,6 +64,7 @@ try {
       $write->execute([$newAuthor,$org['college'],$org['department'],$collegeId,$departmentId,$rowId]);
     }
     ome_log_change($db, $user, 'directory', 'edit-faculty-affiliations', $id);
+    if ($publicationIds) pub_record_change($db, $user, 'edit-faculty-affiliations', min($publicationIds), $before, pub_snapshot($db, $publicationIds));
     $db->commit(); directory_reply(200,['ok'=>true,'faculty_updated'=>count($faculty),'publications_updated'=>count($publications)]);
   }
   $type=$input['type']??''; if (!in_array($type,['college','department'],true)) directory_reply(400,['error'=>'Invalid directory entry.']);
