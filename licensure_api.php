@@ -120,8 +120,9 @@ try {
     }
     if ($method !== 'POST') lic_fail(404, 'Licensure route not found');
     if (($_SERVER['HTTP_ORIGIN'] ?? '') !== rtrim((string) ($config['app_origin'] ?? ''), '/')) lic_fail(403, 'Request origin is not allowed');
-    if (!lic_admin($db)) lic_fail(401, 'Please sign in through OME Admin');
-    $auditUser=ome_current_user($db);
+    $auditUser = ome_current_user($db);
+    if (!$auditUser) lic_fail(401, 'Please sign in to continue');
+    if ($auditUser['role'] !== 'admin') lic_fail(403, 'Administrator access is required');
     $input = lic_body();
 
     if ($action === 'save-program') {

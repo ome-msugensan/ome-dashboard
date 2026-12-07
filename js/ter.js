@@ -97,10 +97,15 @@
   const score = record => avg(record.scores.map(Number));
   const fmt = value => Number(value).toFixed(2);
   const unique = values => [...new Set(values)].sort((a,b) => a.localeCompare(b));
-  function compareFaculty(a,b) {
+  function compareFaculty(a,b,periodOrder) {
     const {key,direction}=questionSort.faculty;
     const name=r=>r.last_name+', '+r.first_name;
-    const value=r=>key==='name'?name(r):key==='college'?r.college:key==='department'?r.department:key==='overall'?score(r):Number(r.scores[Number(key.slice(1))]);
+    const value=r=>{
+      if(key==='period')return periodOrder.get(String(r.period_id)) ?? -1;
+      if(key==='name')return name(r);
+      if(key==='college'||key==='department')return r[key];
+      return key==='overall'?score(r):Number(r.scores[Number(key.slice(1))]);
+    };
     const x=value(a),y=value(b),primary=typeof x==='string'?x.localeCompare(y):x-y;
     return (direction==='asc'?primary:-primary)||name(a).localeCompare(name(b))||Number(a.id)-Number(b.id);
   }
@@ -149,8 +154,19 @@
     while((1.05/(luminance(rgb)+0.05))<4.5)for(let i=0;i<3;i++)rgb[i]=Math.floor(rgb[i]*0.94);
     return '#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('');
   }
+  function departmentLink(department,college){
+    const params=new URLSearchParams({period:filters.period,college,department});
+    const label=`View faculty records for ${department}, ${college}`;
+    return `<a class="ter-chart-filter" href="#/ter-faculty?${esc(params)}" aria-label="${esc(label)}">${esc(department)}</a>`;
+  }
+  function facultyPeriodLabel(periodId){
+    if(filters.period!=='all')return '';
+    const period=data.periods.find(p=>Number(p.id)===Number(periodId));
+    return period?`<small class="ter-faculty-affiliation">${esc(period.semester)} · SY ${esc(period.school_year)}</small>`:'';
+  }
   function affiliationName(label,college,department,kind){
-    const description=kind==='college'?'college information':kind==='department'?'college and department':'college and department';
+    if(kind==='department')return departmentLink(department,college);
+    const description=kind==='college'?'college information':'college and department';
     return '<button type="button" class="ter-affiliation-trigger" style="color:'+readableCollegeColor(college)+'" data-affiliation-kind="'+kind+'" data-college="'+esc(college)+'" data-department="'+esc(department||'')+'" aria-label="Show '+description+' for '+esc(label)+'">'+esc(label)+'</button>';
   }
   function coloredName(label,college){return '<span class="ter-affiliation-name">'+esc(label)+'</span>';}
@@ -222,8 +238,8 @@
       if(affiliationTipOwner&&area.contains(affiliationTipOwner))hideAffiliationTip();
       if(questionTipOwner&&area.contains(questionTipOwner))hideQuestionTip();
       const colleges=scope==='department'||scope==='faculty'?unique(groups.map(g=>g.college)):[],key=colleges.length?'<div class="ter-college-key"><strong>College Color Guide</strong><ul>'+colleges.map(college=>'<li><span class="ter-trend-swatch" style="background:'+readableCollegeColor(college)+'" aria-hidden="true"></span>'+esc(college)+'</li>').join('')+'</ul></div>':'';
-      area.innerHTML='<p class="small muted">Scores use the same '+fmt(min)+'–'+fmt(max)+' scale within each row; labels show the exact averages out of 100. The scale is narrowed to make changes easier to see.</p>'+(scope==='department'||scope==='faculty'?'<p class="small muted">Hover over, focus, or select a name to see its affiliation.</p>':'')+key+'<div class="ter-trend-scroll" role="region" aria-label="Trend chart by reporting period" tabindex="0"><table class="ter-trend-matrix" style="min-width:'+(280+periods.length*160)+'px"><colgroup><col class="ter-trend-name-col">'+periods.map(()=>'<col class="ter-trend-period-col">').join('')+'</colgroup><thead><tr><th scope="col">'+(scope==='question'?'Question':scope==='faculty'?'Faculty':scope==='department'?'Department':'College / Institute')+'</th>'+headers+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div><details class="ter-comparison-details" '+(detailsOpen?'open':'')+'><summary>View comparison data</summary><div class="ter-trend-scroll" role="region" aria-label="Comparison data by reporting period" tabindex="0"><table class="ter-comparison-table" style="min-width:'+(280+periods.length*160)+'px"><colgroup><col class="ter-comparison-name-col">'+periods.map(()=>'<col>').join('')+'</colgroup><thead><tr><th scope="col">'+(scope==='question'?'Question':scope==='faculty'?'Faculty':scope==='department'?'Department':'College / Institute')+'</th>'+headers+'</tr></thead><tbody>'+tableRows.join('')+'</tbody></table></div></details>';
-      if(scope==='faculty')area.querySelectorAll('p').forEach(p=>{if(p.textContent==='Hover over, focus, or select a name to see its affiliation.')p.textContent='Select a faculty name to view question scores and reporting history.';});
+      const nameHint=scope==='department'?'Select a department to view its faculty records.':scope==='faculty'?'Select a faculty name to view question scores and reporting history.':'';
+      area.innerHTML='<p class="small muted">Scores use the same '+fmt(min)+'–'+fmt(max)+' scale within each row; labels show the exact averages out of 100. The scale is narrowed to make changes easier to see.</p>'+(nameHint ? '<p class="small muted">'+nameHint+'</p>' : '')+key+'<div class="ter-trend-scroll" role="region" aria-label="Trend chart by reporting period" tabindex="0"><table class="ter-trend-matrix" style="min-width:'+(280+periods.length*160)+'px"><colgroup><col class="ter-trend-name-col">'+periods.map(()=>'<col class="ter-trend-period-col">').join('')+'</colgroup><thead><tr><th scope="col">'+(scope==='question'?'Question':scope==='faculty'?'Faculty':scope==='department'?'Department':'College / Institute')+'</th>'+headers+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div><details class="ter-comparison-details" '+(detailsOpen?'open':'')+'><summary>View Comparison Data</summary><div class="ter-trend-scroll" role="region" aria-label="Comparison data by reporting period" tabindex="0"><table class="ter-comparison-table" style="min-width:'+(280+periods.length*160)+'px"><colgroup><col class="ter-comparison-name-col">'+periods.map(()=>'<col>').join('')+'</colgroup><thead><tr><th scope="col">'+(scope==='question'?'Question':scope==='faculty'?'Faculty':scope==='department'?'Department':'College / Institute')+'</th>'+headers+'</tr></thead><tbody>'+tableRows.join('')+'</tbody></table></div></details>';
       area.querySelector('.ter-trend-scroll').scrollLeft=scrollLeft;
     }
     drawTrend();
@@ -244,10 +260,28 @@
     const values=items.map(item=>item.value);
     let min=Math.max(0,Math.floor((Math.min(...values)-1)/5)*5), max=Math.min(100,Math.ceil((Math.max(...values)+1)/5)*5);
     if(max-min<5){min=Math.max(0,max-5);max=Math.min(100,min+5);}
-    const ordered=scope==='department'?[...items].sort((a,b)=>a.college.localeCompare(b.college)||b.value-a.value||a.name.localeCompare(b.name)):items;
+    const department=scope==='department';
+    const ordered=department?[...items].sort((a,b)=>a.college.localeCompare(b.college)||b.value-a.value||a.name.localeCompare(b.name)):items;
     let previousCollege='';
-    target.innerHTML=`<p class="small muted">Select a name to filter the dashboard.</p><div class="ter-dot-chart" role="group" aria-label="${scope==='college'?'College':'Department'} averages from ${min} to ${max} out of 100"><div class="ter-dot-axis"><span></span><div><span>${min}</span><span>${fmt((min+max)/2)}</span><span>${max}</span></div><span>Score</span></div><ul>${ordered.map((item,index)=>{const group=scope==='department'&&previousCollege!==item.college;previousCollege=item.college;const color=collegeTrendColor(scope==='department'?item.college:item.name);return `${group?`<li class="ter-dot-group">${esc(item.college)}</li>`:''}<li class="ter-dot-row"><span class="ter-dot-label"><button class="ter-chart-filter" type="button" data-ter-group="${index}" aria-label="Filter to ${esc(item.name)}">${esc(item.name)}</button> <small>(${item.n})</small></span><span class="ter-dot-track" aria-hidden="true"><span class="ter-dot" style="left:${Math.max(0,Math.min(100,(item.value-min)/(max-min)*100))}%;background:${color}"></span></span><strong>${fmt(item.value)}</strong><span class="ter-sr-only">${fmt(item.value)} out of 100; ${item.n} faculty members</span></li>`;}).join('')}</ul></div>`;
-    target.querySelectorAll('[data-ter-group]').forEach(button=>button.onclick=()=>{const item=ordered[Number(button.dataset.terGroup)];if(!item)return;root.querySelector('#ter-period').value=filters.period;setColleges();const search=root.querySelector('#ter-search');if(search)search.value=filters.search;const college=root.querySelector('#ter-college');college.value=scope==='department'?item.college:item.name;setDepartments();if(scope==='department')root.querySelector('#ter-department').value=item.name;root.querySelector('#ter-filter').requestSubmit();root.querySelector('#ter-applied-context')?.focus({preventScroll:true});});
+    const rows=ordered.map((item,index)=>{
+      const group=department&&previousCollege!==item.college;
+      previousCollege=item.college;
+      const color=collegeTrendColor(department?item.college:item.name);
+      const name=department?departmentLink(item.name,item.college):`<button class="ter-chart-filter" type="button" data-ter-group="${index}" aria-label="Filter to ${esc(item.name)}">${esc(item.name)}</button>`;
+      return `${group?`<li class="ter-dot-group">${esc(item.college)}</li>`:''}<li class="ter-dot-row"><span class="ter-dot-label">${name} <small>(${item.n})</small></span><span class="ter-dot-track" aria-hidden="true"><span class="ter-dot" style="left:${Math.max(0,Math.min(100,(item.value-min)/(max-min)*100))}%;background:${color}"></span></span><strong>${fmt(item.value)}</strong><span class="ter-sr-only">${fmt(item.value)} out of 100; ${item.n} faculty members</span></li>`;
+    }).join('');
+    const hint=department?'Select a department to view its faculty records.':'Select a name to filter the dashboard.';
+    target.innerHTML=`<p class="small muted">${hint}</p><div class="ter-dot-chart" role="group" aria-label="${department?'Department':'College'} averages from ${min} to ${max} out of 100"><div class="ter-dot-axis"><span></span><div><span>${min}</span><span>${fmt((min+max)/2)}</span><span>${max}</span></div><span>Score</span></div><ul>${rows}</ul></div>`;
+    target.querySelectorAll('[data-ter-group]').forEach(button=>button.onclick=()=>{
+      root.querySelector('#ter-period').value=filters.period;
+      setColleges();
+      const search=root.querySelector('#ter-search');
+      if(search)search.value=filters.search;
+      root.querySelector('#ter-college').value=ordered[Number(button.dataset.terGroup)].name;
+      setDepartments();
+      root.querySelector('#ter-filter').requestSubmit();
+      root.querySelector('#ter-applied-context')?.focus({preventScroll:true});
+    });
   }
   function renderHeatmap(target, records, scope='college', aggregateRecords=records) {
     if(questionTipOwner&&target.contains(questionTipOwner))hideQuestionTip();
@@ -255,7 +289,7 @@
     const faculty=scope==='faculty', department=scope==='department';
     const scopeLabel=faculty?'faculty member':department?'department':'college / institute';
     const units=faculty?[]:department?departmentGroups(records):groups(records,'college');
-    const rows=faculty ? records.map(record=>({unit:{name:record.last_name+', '+record.first_name,college:record.college,department:record.department,id:record.id},values:[...data.questions.map((q,i)=>Number(record.scores[i])),score(record)]})) : units.map(unit=>{const members=records.filter(r=>department?r.department===unit.name&&r.college===unit.college:r.college===unit.name);return {unit,values:[...data.questions.map((q,i)=>avg(members.map(r=>Number(r.scores[i])))),unit.value]};});
+    const rows=faculty ? records.map(record=>({unit:{name:record.last_name+', '+record.first_name,college:record.college,department:record.department,id:record.id,periodId:record.period_id},values:[...data.questions.map((q,i)=>Number(record.scores[i])),score(record)]})) : units.map(unit=>{const members=records.filter(r=>department?r.department===unit.name&&r.college===unit.college:r.college===unit.name);return {unit,values:[...data.questions.map((q,i)=>avg(members.map(r=>Number(r.scores[i])))),unit.value]};});
     if(!faculty) {
       const {key,direction}=questionSort[scope];
       rows.sort((a,b)=>{
@@ -297,7 +331,7 @@
     }
     const rankingText=highlightQuestions[scope]?`<p class="ter-rank-note" role="status">Top and bottom questions are calculated separately for each ${scopeLabel}. Ties are ordered by question number. Rows with equal scores have no highlights.</p>`:'';
     const toggleLabel=`Highlight top 3 and bottom 3 questions for each ${scopeLabel}`;
-    target.innerHTML=`<div class="ter-heatmap-controls"><div class="ter-heatmap-legend"><span class="ter-heatmap-legend-title">Score scale · Passing score: 85 / 100</span><div class="ter-temperature-gradient" style="background:${gradient}" role="img" aria-label="Score scale from ${fmt(lowest)} to 100: scores below 85 fail; passing scores progress from orange at 85 to green at 100"><span class="ter-temperature-marker" style="left:${thresholdPosition}%" aria-hidden="true"></span></div><div class="ter-temperature-labels"><span>${fmt(lowest)}</span><span>100</span></div></div><label class="ter-highlight-toggle"><input type="checkbox" class="ter-highlight-questions" ${highlightQuestions[scope]?'checked':''}> ${toggleLabel}</label></div><p class="small muted">The red scale adjusts to the lowest score in this table. Scores below 85 fail; scores from 85 to 100 progress from orange to green. Hover over or select a score to see its question.</p>${rankingText}<div class="ter-heatmap-scroll" role="region" aria-label="${faculty?'Faculty':department?'Department':'College'} comparison table, scroll horizontally for all questions" tabindex="0"><table class="ter-heatmap"><caption class="ter-sr-only">${faculty?'Faculty scores':`Average question scores by ${scopeLabel}`}</caption><thead><tr>${sortHeader(scope,'name',faculty?'Faculty':department?'Department':'College / Institute')}${faculty?sortHeader(scope,'overall','Overall'):''}${data.questions.map((q,i)=>sortHeader(scope,'q'+i,'Q'+Number(q.question_number),'Question '+Number(q.question_number)+': '+q.question_text)).join('')}${faculty?'':sortHeader(scope,'overall','Overall')}</tr></thead><tbody>${rows.map((row,rowIndex)=>`<tr><th scope="row">${faculty||department?affiliationName(row.unit.name,row.unit.college,faculty?row.unit.department:row.unit.name,scope):coloredName(row.unit.name,row.unit.name)} ${faculty?'':`<small>(${row.unit.n})</small>`}${highlightQuestions[scope]&&row.allEqual?'<small class="ter-faculty-affiliation">All questions equal</small>':''}</th>${faculty?cell(row.values[row.values.length-1],row.values.length-1,row,rowIndex):''}${row.values.map((value,i)=>faculty&&i===row.values.length-1?'':cell(value,i,row,rowIndex)).join('')}</tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total Average <small>(${aggregateRecords.length} faculty)</small></th>${faculty?cell(totalRow.values[totalRow.values.length-1],totalRow.values.length-1,totalRow,rows.length):''}${totalRow.values.map((value,i)=>faculty&&i===totalRow.values.length-1?'':cell(value,i,totalRow,rows.length)).join('')}</tr></tfoot></table></div>`;
+    target.innerHTML=`<div class="ter-heatmap-controls"><div class="ter-heatmap-legend"><span class="ter-heatmap-legend-title">Score scale · Passing score: 85 / 100</span><div class="ter-temperature-gradient" style="background:${gradient}" role="img" aria-label="Score scale from ${fmt(lowest)} to 100: scores below 85 fail; passing scores progress from orange at 85 to green at 100"><span class="ter-temperature-marker" style="left:${thresholdPosition}%" aria-hidden="true"></span></div><div class="ter-temperature-labels"><span>${fmt(lowest)}</span><span>100</span></div></div><label class="ter-highlight-toggle"><input type="checkbox" class="ter-highlight-questions" ${highlightQuestions[scope]?'checked':''}> ${toggleLabel}</label></div><p class="small muted">The red scale adjusts to the lowest score in this table. Scores below 85 fail; scores from 85 to 100 progress from orange to green. Hover over or select a score to see its question.</p>${rankingText}<div class="ter-heatmap-scroll" role="region" aria-label="${faculty?'Faculty':department?'Department':'College'} comparison table, scroll horizontally for all questions" tabindex="0"><table class="ter-heatmap"><caption class="ter-sr-only">${faculty?'Faculty scores':`Average question scores by ${scopeLabel}`}</caption><thead><tr>${sortHeader(scope,'name',faculty?'Faculty':department?'Department':'College / Institute')}${data.questions.map((q,i)=>sortHeader(scope,'q'+i,'Q'+Number(q.question_number),'Question '+Number(q.question_number)+': '+q.question_text)).join('')}${sortHeader(scope,'overall','Overall')}</tr></thead><tbody>${rows.map((row,rowIndex)=>`<tr><th scope="row">${faculty||department?affiliationName(row.unit.name,row.unit.college,faculty?row.unit.department:row.unit.name,scope):coloredName(row.unit.name,row.unit.name)}${faculty?facultyPeriodLabel(row.unit.periodId):''} ${faculty?'':`<small>(${row.unit.n})</small>`}${highlightQuestions[scope]&&row.allEqual?'<small class="ter-faculty-affiliation">All questions equal</small>':''}</th>${row.values.map((value,i)=>cell(value,i,row,rowIndex)).join('')}</tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total Average <small>(${aggregateRecords.length} faculty)</small></th>${totalRow.values.map((value,i)=>cell(value,i,totalRow,rows.length)).join('')}</tr></tfoot></table></div>`;
     if(faculty)applyFacultyQuestionVisibility(target);
     const body=target.querySelector('.ter-heatmap');
     const buttonAt=element=>element?.closest('td')?.querySelector('.ter-question-cell');
@@ -329,13 +363,25 @@
     if(!visibleQuestions)return;
     target.querySelectorAll('[data-question-col]').forEach(cell=>{cell.hidden=!visibleQuestions.has(Number(cell.dataset.questionCol));});
   }
+  function facultySummaryTable(records, matchingRecords) {
+    const periodLabels=new Map(data.periods.map(period=>[String(period.id),`${period.semester} · SY ${period.school_year}`]));
+    return `<div class="ter-table-wrap ter-faculty-summary" role="region" aria-label="Faculty records" tabindex="0"><table>
+      <thead><tr>${sortHeader('faculty','name','Faculty')}${sortHeader('faculty','college','College / Institute')}${sortHeader('faculty','department','Department')}${sortHeader('faculty','period','Reporting Period')}${sortHeader('faculty','overall','Average / 100')}</tr></thead>
+      <tbody>${records.map(record=>`<tr>
+        <th scope="row"><button type="button" class="ter-person-link" data-faculty-detail="${Number(record.id)}">${esc(record.last_name+', '+record.first_name)}</button></th>
+        <td>${coloredName(record.college,record.college)}</td><td>${coloredName(record.department,record.college)}</td>
+        <td>${esc(periodLabels.get(String(record.period_id)) || 'Unknown period')}</td><td class="ter-faculty-average">${fmt(score(record))}</td>
+      </tr>`).join('')||'<tr><td colspan="5">No faculty records match these filters.</td></tr>'}</tbody>
+      <tfoot><tr><th scope="row">Total Average <small>(${matchingRecords.length} faculty)</small></th><td></td><td></td><td></td><td class="ter-faculty-average">${matchingRecords.length?fmt(avg(matchingRecords.map(score))):'—'}</td></tr></tfoot>
+      </table></div>`;
+  }
   function renderFacultyExplorer(records) {
     const area=root.querySelector('#ter-records');
     if(!visibleQuestions)visibleQuestions=new Set(data.questions.map((q,i)=>i));
     const totalPages=Math.max(1,Math.ceil(records.length/facultyPageSize));
     page=Math.min(page,totalPages);
     const offset=(page-1)*facultyPageSize,visibleRecords=records.slice(offset,offset+facultyPageSize);
-    area.innerHTML=`<div class="ter-faculty-toolbar"><fieldset class="ter-view-switch"><legend>Faculty Table View</legend><label><input type="radio" name="ter-faculty-view" value="summary" ${facultyMode==='summary'?'checked':''}> Summary</label><label><input type="radio" name="ter-faculty-view" value="questions" ${facultyMode==='questions'?'checked':''}> Compare by Question</label></fieldset></div><p class="small muted">Showing ${records.length?offset+1:0}–${Math.min(offset+facultyPageSize,records.length)} of ${records.length} matching faculty.</p>${facultyMode==='questions'?`<details class="ter-question-picker"><summary>Choose Questions <span>(${visibleQuestions.size} of ${data.questions.length} shown)</span></summary><div class="ter-question-picker-actions"><button type="button" data-question-preset="all">Show all</button><button type="button" data-question-preset="none">Clear all</button></div><div class="ter-question-picker-grid">${data.questions.map((q,i)=>`<label><input type="checkbox" data-question-toggle="${i}" ${visibleQuestions.has(i)?'checked':''}> Q${Number(q.question_number)}<span class="ter-sr-only">: ${esc(q.question_text)}</span></label>`).join('')}</div></details><div id="ter-faculty-question-view" class="ter-faculty-heatmap"></div>`:`<div class="ter-table-wrap ter-faculty-summary" role="region" aria-label="Faculty records" tabindex="0"><table><thead><tr>${sortHeader('faculty','name','Faculty')}${sortHeader('faculty','college','College / Institute')}${sortHeader('faculty','department','Department')}${sortHeader('faculty','overall','Average / 100')}</tr></thead><tbody>${visibleRecords.map(r=>`<tr><th scope="row"><button type="button" class="ter-person-link" data-faculty-detail="${Number(r.id)}">${esc(r.last_name+', '+r.first_name)}</button></th><td>${coloredName(r.college,r.college)}</td><td>${coloredName(r.department,r.college)}</td><td>${fmt(score(r))}</td></tr>`).join('')||'<tr><td colspan="4">No faculty records match these filters.</td></tr>'}</tbody><tfoot><tr><th scope="row">Total Average <small>(${records.length} faculty)</small></th><td></td><td></td><td>${records.length?fmt(avg(records.map(score))):'—'}</td></tr></tfoot></table></div>`}`;
+    area.innerHTML=`<div class="ter-faculty-toolbar"><fieldset class="ter-view-switch"><legend>Faculty Table View</legend><label><input type="radio" name="ter-faculty-view" value="summary" ${facultyMode==='summary'?'checked':''}> Summary</label><label><input type="radio" name="ter-faculty-view" value="questions" ${facultyMode==='questions'?'checked':''}> Compare by Question</label></fieldset></div><p class="small muted">Showing ${records.length?offset+1:0}–${Math.min(offset+facultyPageSize,records.length)} of ${records.length} matching faculty.</p>${facultyMode==='questions'?`<details class="ter-question-picker"><summary>Choose Questions <span>(${visibleQuestions.size} of ${data.questions.length} shown)</span></summary><div class="ter-question-picker-actions"><button type="button" data-question-preset="all">Show all</button><button type="button" data-question-preset="none">Clear all</button></div><div class="ter-question-picker-grid">${data.questions.map((q,i)=>`<label><input type="checkbox" data-question-toggle="${i}" ${visibleQuestions.has(i)?'checked':''}> Q${Number(q.question_number)}<span class="ter-sr-only">: ${esc(q.question_text)}</span></label>`).join('')}</div></details><div id="ter-faculty-question-view" class="ter-faculty-heatmap"></div>`:facultySummaryTable(visibleRecords,records)}`;
     if(facultyMode==='questions')renderHeatmap(area.querySelector('#ter-faculty-question-view'),visibleRecords,'faculty',records);
     area.insertAdjacentHTML('beforeend',`<div class="ter-pagination"><label>Rows per page <select data-faculty-size aria-label="Faculty rows per page">${[10,25,50,100].map(n=>`<option value="${n}" ${n===facultyPageSize?'selected':''}>${n}</option>`).join('')}</select></label><div><button type="button" data-faculty-nav="prev" aria-label="Previous page" ${page===1?'disabled':''}>&lt;</button><span>Page ${page} of ${totalPages}</span><button type="button" data-faculty-nav="next" aria-label="Next page" ${page===totalPages?'disabled':''}>&gt;</button></div></div>`);
     area.onchange=event=>{
@@ -343,6 +389,7 @@
       if(input.matches('[data-faculty-size]')){facultyPageSize=Number(input.value);page=1;renderResults();return;}
       if(input.matches('[name="ter-faculty-view"]')){
         facultyMode=input.value;
+        if(facultyMode==='questions' && questionSort.faculty.key==='period') questionSort.faculty={key:'overall',direction:'desc'};
         if(facultyMode==='questions')root.querySelectorAll('details[data-ter-question-section][open]').forEach(other=>{other.open=false;});
         renderResults();root.querySelector('[name="ter-faculty-view"]:checked')?.focus({preventScroll:true});return;
       }
@@ -363,7 +410,12 @@
     if (!isManage) O.writeFilters({ period: filters.period, college: filters.college, department: filters.department });
     if(affiliationTipOwner)hideAffiliationTip();
     trendObservers.forEach(observer=>observer.disconnect());trendObservers=[];
-    const records = filtered(); if(!isManage)records.sort(compareFaculty); const colleges = unique(records.map(r=>r.college)), departments = unique(records.map(r=>r.college+'\u0000'+r.department));
+    const records = filtered();
+    if(!isManage) {
+      const periodOrder=questionSort.faculty.key==='period'?new Map(orderedPeriods().map((period,index)=>[String(period.id),index])):null;
+      records.sort((a,b)=>compareFaculty(a,b,periodOrder));
+    }
+    const colleges = unique(records.map(r=>r.college)), departments = unique(records.map(r=>r.college+'\u0000'+r.department));
     const period = data.periods.find(p=>Number(p.id)===Number(filters.period));
     const context=root.querySelector('#ter-applied-context');
     if (context) context.innerHTML = OMEUI.context(`${records.length} faculty record${records.length === 1 ? '' : 's'}`, [filters.period === 'all' ? 'All reporting periods' : period ? `${period.semester} · SY ${period.school_year}` : 'No reporting period', filters.college || 'All colleges / institutes', filters.department, terPage !== 'performance' && filters.search ? `Faculty “${filters.search}”` : '']);
@@ -374,10 +426,14 @@
     }
     if(!isManage){
       const all=filters.period==='all';
-      root.querySelectorAll('.ter-chart-card:not(#ter-trends),.ter-record-card').forEach(el=>el.hidden=all);
+      root.querySelectorAll('.ter-chart-card:not(#ter-trends)').forEach(el=>el.hidden=all);
       const report=root.querySelector('#ter-generate-report');if(report)report.hidden=false;
       const trends=root.querySelector('#ter-trends');trends.hidden=!all;
-      if(all){root.querySelector('#ter-period-caption').textContent='All Reporting Periods';renderTrends(records);return;}
+      if(all){
+        root.querySelector('#ter-period-caption').textContent='All Reporting Periods';
+        renderTrends(records);
+        if(terPage!=='faculty')return;
+      }
     }
     if (!isManage && terPage==='summary') {
       renderGraph(root.querySelector('#ter-summary-chart'),groups(records,'college'),'college');
@@ -433,7 +489,7 @@
     if(record){
       dialog._originalValues={first_name:record.first_name,last_name:record.last_name,college:record.college,department:record.department};
       const heading=dialog.querySelector('#ter-edit-fields h3');
-      heading.insertAdjacentHTML('beforebegin','<fieldset class="record-scope" hidden><legend>Apply affiliation changes to</legend><label><input type="radio" name="update_scope" value="record" checked><span>Only this record</span></label><label><input type="radio" name="update_scope" value="faculty"><span>This faculty member’s matching records</span></label><label><input type="radio" name="update_scope" value="matching"><span>All faculty records with matching affiliations</span></label><p class="record-scope-description" aria-live="polite"></p></fieldset>');
+      heading.insertAdjacentHTML('beforebegin','<fieldset class="record-scope" hidden><legend>Apply Affiliation Changes To</legend><label><input type="radio" name="update_scope" value="record" checked><span>Only this record</span></label><label><input type="radio" name="update_scope" value="faculty"><span>This faculty member’s matching records</span></label><label><input type="radio" name="update_scope" value="matching"><span>All faculty records with matching affiliations</span></label><p class="record-scope-description" aria-live="polite"></p></fieldset>');
       const block=dialog.querySelector('.record-scope'),description=block.querySelector('.record-scope-description');
       const updateScope=(reset=false)=>{const changed=[['college','College / institute'],['department','Department']].filter(([name])=>dialog.querySelector('[name="'+name+'"]').value.trim()!==record[name]);block.hidden=!changed.length;if(reset)block.querySelector('[value="record"]').checked=true;const scope=block.querySelector('[name="update_scope"]:checked').value;if(!changed.length){description.textContent='';return;}if(scope==='record'){description.textContent='Only this record will change. Other reporting periods will stay the same.';return;}const sameFaculty=r=>r.first_name===record.first_name&&r.last_name===record.last_name;const counts=changed.map(([name,label])=>label+': '+data.records.filter(r=>Number(r.id)!==Number(record.id)&&r[name]===record[name]&&(scope!=='faculty'||sameFaculty(r))).length).join('; ');description.textContent=(scope==='faculty'?'Updates records with the exact name '+record.first_name+' '+record.last_name+' and exact previous affiliation, across reporting periods. Check for people with identical names. ':'Updates exact previous affiliation values across all faculty and reporting periods. ')+'Other matching records — '+counts+'. Counts may change before saving. Names and scores change only on this record.';};
       ['college','department'].forEach(name=>dialog.querySelector('[name="'+name+'"]').addEventListener('input',()=>updateScope(true)));
@@ -447,7 +503,7 @@
       const original=data.records.find(r=>Number(r.id)===Number(body.id));
       if(original){
         const affected=data.records.filter(r=>Number(r.id)!==Number(body.id)&&(body.update_scope!=='faculty'||(r.first_name===original.first_name&&r.last_name===original.last_name))&&((body.college!==original.college&&r.college===original.college)||(body.department!==original.department&&r.department===original.department)));
-        if(affected.length){const periods=new Map(data.periods.map(p=>[Number(p.id),p.semester+' · SY '+p.school_year]));const sample=affected.slice(0,5).map(r=>'• '+r.last_name+', '+r.first_name+' — '+(periods.get(Number(r.period_id))||'Unknown period')).join('\n');if(!await omeConfirm({title:'Update matching affiliations?',message:'This change may update '+affected.length+' other records, in addition to this one. Counts reflect the data currently loaded and may change before saving.\n\nExamples:\n'+sample+(affected.length>5?'\n…':''),action:'Update affiliations'}))return;}
+        if(affected.length){const periods=new Map(data.periods.map(p=>[Number(p.id),p.semester+' · SY '+p.school_year]));const sample=affected.slice(0,5).map(r=>'• '+r.last_name+', '+r.first_name+' — '+(periods.get(Number(r.period_id))||'Unknown period')).join('\n');if(!await omeConfirm({title:'Update Matching Affiliations?',message:'This change may update '+affected.length+' other records, in addition to this one. Counts reflect the data currently loaded and may change before saving.\n\nExamples:\n'+sample+(affected.length>5?'\n…':''),action:'Update affiliations'}))return;}
       }
     }
     const button=form.querySelector('[type="submit"]'), error=form.querySelector('.ter-error'); button.disabled=true; error.textContent='';
@@ -455,8 +511,8 @@
     catch(e) { error.textContent=e.message; } finally { button.disabled=false; }
   }
   function draw() {
-    root.innerHTML=`<div class="section-head"><div><span class="ter-eyebrow">Office of Monitoring and Evaluation · Teaching</span><h2>Teaching Efficiency Rating</h2><p>Student evaluation of faculty teaching performance</p></div><div class="ter-header-actions"><button class="btn" id="ter-add" ${!data.periods.length?'disabled':''}>+ Faculty record</button></div></div><p class="ter-feedback" role="status"></p><form class="ome-filter-panel" id="ter-filter"><label>Reporting period<select id="ter-period" required>${data.periods.map(p=>`<option value="${Number(p.id)}" ${Number(p.id)===Number(filters.period)?'selected':''}>${esc(p.semester)} · SY ${esc(p.school_year)}</option>`).join('')}</select></label><label>College / institute<select id="ter-college">${options(unique(data.records.filter(r=>Number(r.period_id)===Number(filters.period)).map(r=>r.college)),filters.college,'All colleges / institutes')}</select></label><label>Department<select id="ter-department">${options(unique(data.records.filter(r=>Number(r.period_id)===Number(filters.period)&&(!filters.college||r.college===filters.college)).map(r=>r.department)),filters.department,'All departments')}</select></label><label>Faculty name<input id="ter-search" value="${esc(filters.search)}" placeholder="Search faculty"></label><button class="btn" type="submit">Apply filters</button></form><p class="ter-period" id="ter-period-caption"></p><div class="ter-summary" id="ter-summary"></div><section class="card ter-chart-card"><h3 id="ter-chart-title"></h3><p class="small muted">Average score out of 100 · Faculty count in parentheses</p><div id="ter-chart"></div></section><details class="card ter-chart-card"><summary>Performance by Question</summary><p class="small muted">Mean of faculty scores for each question, out of 100.</p><div id="ter-question-chart"></div></details><section class="card ter-record-card"><h3>Faculty Records</h3><p class="small muted">Averages give equal weight to each of the 20 question scores. College and department averages give equal weight to each faculty member.</p><p class="ter-scroll-hint">Scroll sideways to view all columns.</p><div id="ter-records"></div></section><dialog class="ter-dialog" id="ter-edit"><form id="ter-edit-form" data-editor-form><div class="ter-dialog-head"><h2 id="ter-edit-title"></h2><button type="button" data-close aria-label="Close">×</button></div><div id="ter-edit-fields"></div><p class="ter-error" role="alert"></p><div class="ter-dialog-actions"><button type="button" data-close>Cancel</button><button class="btn" type="submit">Save faculty record</button></div></form></dialog><dialog class="ter-dialog ter-period-dialog" id="ter-new-period"><form id="ter-period-form" data-editor-form><div class="ter-dialog-head"><h2>Add Reporting Period</h2><button type="button" data-close aria-label="Close">×</button></div><label>School year<input name="school_year" placeholder="2025-2026" pattern="[0-9]{4}-[0-9]{4}" required></label><label>Semester<input name="semester" placeholder="e.g. First Semester" maxlength="40" required></label><p class="ter-error" role="alert"></p><div class="ter-dialog-actions"><button type="button" data-close>Cancel</button><button class="btn" type="submit">Add period</button></div></form></dialog>`;
-    const subnav=document.createElement('nav');subnav.className='ter-section-nav';subnav.setAttribute('aria-label','Teaching Efficiency Rating pages');subnav.innerHTML=[['summary','#/ter','Summary Dashboard'],['performance','#/ter-performance','College and Department'],['faculty','#/ter-faculty','Faculty Records'],['manage','#/ter-manage','Manage Data']].map(([key,href,label])=>'<a href="'+href+'"'+(terPage===key?' aria-current="page"':'')+'>'+label+'</a>').join('');root.querySelector('.section-head').after(subnav);
+    root.innerHTML=`<div class="section-head"><div><span class="ter-eyebrow">Office of Monitoring and Evaluation · Teaching</span><h2>Teaching Efficiency Rating</h2><p>Student evaluation of faculty teaching performance</p></div><div class="ter-header-actions"><button class="btn" id="ter-add" ${!data.periods.length?'disabled':''}>+ Faculty record</button></div></div><p class="ter-feedback" role="status"></p><form class="ome-filter-panel" id="ter-filter"><label>Reporting period<select id="ter-period" required>${data.periods.map(p=>`<option value="${Number(p.id)}" ${Number(p.id)===Number(filters.period)?'selected':''}>${esc(p.semester)} · SY ${esc(p.school_year)}</option>`).join('')}</select></label><label>College / Institute<select id="ter-college">${options(unique(data.records.filter(r=>Number(r.period_id)===Number(filters.period)).map(r=>r.college)),filters.college,'All colleges / institutes')}</select></label><label>Department<select id="ter-department">${options(unique(data.records.filter(r=>Number(r.period_id)===Number(filters.period)&&(!filters.college||r.college===filters.college)).map(r=>r.department)),filters.department,'All departments')}</select></label><label>Faculty name<input id="ter-search" value="${esc(filters.search)}" placeholder="Search faculty"></label><button class="btn" type="submit">Apply filters</button></form><p class="ter-period" id="ter-period-caption"></p><div class="ter-summary" id="ter-summary"></div><section class="card ter-chart-card"><h3 id="ter-chart-title"></h3><p class="small muted">Average score out of 100 · Faculty count in parentheses</p><div id="ter-chart"></div></section><details class="card ter-chart-card"><summary>Performance by Question</summary><p class="small muted">Mean of faculty scores for each question, out of 100.</p><div id="ter-question-chart"></div></details><section class="card ter-record-card"><h3>Faculty Records</h3><p class="small muted">Averages give equal weight to each of the 20 question scores. College and department averages give equal weight to each faculty member.</p><p class="ter-scroll-hint">Scroll sideways to view all columns.</p><div id="ter-records"></div></section><dialog class="ter-dialog" id="ter-edit"><form id="ter-edit-form" data-editor-form><div class="ter-dialog-head"><h2 id="ter-edit-title"></h2><button type="button" data-close aria-label="Close">×</button></div><div id="ter-edit-fields"></div><p class="ter-error" role="alert"></p><div class="ter-dialog-actions"><button type="button" data-close>Cancel</button><button class="btn" type="submit">Save faculty record</button></div></form></dialog><dialog class="ter-dialog ter-period-dialog" id="ter-new-period"><form id="ter-period-form" data-editor-form><div class="ter-dialog-head"><h2>Add Reporting Period</h2><button type="button" data-close aria-label="Close">×</button></div><label>School year<input name="school_year" placeholder="2025-2026" pattern="[0-9]{4}-[0-9]{4}" required></label><label>Semester<input name="semester" placeholder="e.g. First Semester" maxlength="40" required></label><p class="ter-error" role="alert"></p><div class="ter-dialog-actions"><button type="button" data-close>Cancel</button><button class="btn" type="submit">Add period</button></div></form></dialog>`;
+    const subnav=document.createElement('nav');subnav.className='ter-section-nav';subnav.setAttribute('aria-label','Teaching Efficiency Rating pages');subnav.innerHTML=[['summary','#/ter','Summary Dashboard'],['performance','#/ter-performance','College and Department'],['faculty','#/ter-faculty','Faculty Records'],['manage','#/ter-manage','Manage Data']].filter(([key])=>key!=='manage'||O.Store.user?.role!=='viewer').map(([key,href,label])=>'<a href="'+href+'"'+(terPage===key?' aria-current="page"':'')+'>'+label+'</a>').join('');root.querySelector('.section-head').after(subnav);
     const filterForm=root.querySelector('#ter-filter');
     filterForm.insertAdjacentHTML('beforeend','<button type="button" class="btn ghost" id="ter-reset">Clear filters</button>');
     filterForm.insertAdjacentHTML('afterend','<div id="ter-applied-context"></div>');
@@ -519,13 +575,14 @@
     const primary = document.createElement('div');
     primary.className = 'ome-filter-fields';
     filterForm.prepend(primary);
-    primary.append(filterLabel('ter-period'), filterLabel('ter-college'));
-    if ((isManage || terPage === 'faculty') && filterLabel('ter-search')) primary.append(filterLabel('ter-search'));
-    primary.insertAdjacentHTML('afterend', OMEUI.moreFilters('', Boolean(filters.department || filters.search)));
-    const more = filterForm.querySelector('.ome-more-filters .ome-filter-fields');
-    more.append(filterLabel('ter-department'));
+    primary.append(filterLabel('ter-period'), filterLabel('ter-college'), filterLabel('ter-department'));
     const facultySearch = filterLabel('ter-search');
-    if (facultySearch && !primary.contains(facultySearch)) more.append(facultySearch);
+    if (facultySearch && terPage === 'summary') {
+      primary.insertAdjacentHTML('afterend', OMEUI.moreFilters('', Boolean(filters.search)));
+      filterForm.querySelector('.ome-more-filters .ome-filter-fields').append(facultySearch);
+    } else if (facultySearch) {
+      primary.append(facultySearch);
+    }
     const actions = document.createElement('div');
     actions.className = 'ome-filter-actions';
     actions.append(...filterForm.querySelectorAll('button'));
@@ -548,26 +605,31 @@
     function openPeriod(period) { root.querySelector('.ter-period-actions').open=false; periodForm.reset(); periodForm.dataset.id=period?.id||'0'; periodForm.querySelector('h2').textContent=period?'Edit Reporting Period':'Add Reporting Period'; periodForm.querySelector('[type="submit"]').textContent=period?'Save period':'Add period'; periodForm.querySelector('.ter-error').textContent=''; if(period){periodForm.elements.school_year.value=period.school_year;periodForm.elements.semester.value=period.semester;} periodDialog.showModal(); }
     root.querySelector('#ter-add-period').onclick=()=>openPeriod(null);
     root.querySelector('#ter-edit-period').onclick=()=>{const period=data.periods.find(p=>Number(p.id)===Number(filters.period));if(period)openPeriod(period);};
-    root.querySelector('#ter-delete-period').onclick=async()=>{root.querySelector('.ter-period-actions').open=false;const period=data.periods.find(p=>Number(p.id)===Number(filters.period));if(!period)return;const count=data.records.filter(r=>Number(r.period_id)===Number(period.id)).length;if(!await omeConfirm({title:'Delete reporting period?',message:`Delete ${period.semester} · SY ${period.school_year} and all ${count} faculty records in this period? This cannot be undone.`,action:'Delete period',destructive:true}))return;try{await request('delete-period',{id:Number(period.id)});await reload();filters={period:String(data.periods[0]?.id||''),college:'',department:'',search:''};page=1;draw();root.querySelector('.ter-feedback').textContent='Reporting period and its records deleted.';}catch(e){alert(e.message);}};
+    root.querySelector('#ter-delete-period').onclick=async()=>{root.querySelector('.ter-period-actions').open=false;const period=data.periods.find(p=>Number(p.id)===Number(filters.period));if(!period)return;const count=data.records.filter(r=>Number(r.period_id)===Number(period.id)).length;if(!await omeConfirm({title:'Delete Reporting Period?',message:`Delete ${period.semester} · SY ${period.school_year} and all ${count} faculty records in this period? This cannot be undone.`,action:'Delete period',destructive:true}))return;try{await request('delete-period',{id:Number(period.id)});await reload();filters={period:String(data.periods[0]?.id||''),college:'',department:'',search:''};page=1;draw();root.querySelector('.ter-feedback').textContent='Reporting period and its records deleted.';}catch(e){alert(e.message);}};
     root.querySelector('#ter-edit-form').onsubmit=e=>{e.preventDefault();const f=new FormData(e.currentTarget),dialog=root.querySelector('#ter-edit');save(e.currentTarget,'save-record',{id:Number(dialog.dataset.id),period_id:Number(f.get('period_id')),first_name:f.get('first_name'),last_name:f.get('last_name'),college:f.get('college'),department:f.get('department'),scores:data.questions.map((q,i)=>Number(f.get('score'+i))),update_scope:f.get('update_scope')||'record',original_values:dialog._originalValues},dialog);};
     periodForm.onsubmit=e=>{e.preventDefault();const f=new FormData(e.currentTarget);save(e.currentTarget,'save-period',{id:Number(periodForm.dataset.id),school_year:f.get('school_year'),semester:f.get('semester')},periodDialog);};
-    root.onclick=async e=>{if(!e.target.closest('.ter-period-actions'))root.querySelector('.ter-period-actions').open=false;const close=e.target.closest('[data-close]');if(close){close.closest('dialog').close();return;}const edit=e.target.closest('[data-edit]');if(edit){editRecord(data.records.find(r=>Number(r.id)===Number(edit.dataset.edit)));return;}const del=e.target.closest('[data-delete]');if(del){const row=data.records.find(r=>Number(r.id)===Number(del.dataset.delete));if(!await omeConfirm({title:'Delete faculty record?',message:`Delete the record for ${row.first_name} ${row.last_name}? This cannot be undone.`,action:'Delete record',destructive:true}))return;del.disabled=true;try{await request('delete-record',{id:Number(row.id)});await reload();renderResults();root.querySelector('.ter-feedback').textContent='Record deleted.';}catch(err){alert(err.message);del.disabled=false;}return;}const nav=e.target.closest('[data-page]');if(nav){page+=nav.dataset.page==='next'?1:-1;renderResults();}};
+    root.onclick=async e=>{if(!e.target.closest('.ter-period-actions'))root.querySelector('.ter-period-actions').open=false;const close=e.target.closest('[data-close]');if(close){close.closest('dialog').close();return;}const edit=e.target.closest('[data-edit]');if(edit){editRecord(data.records.find(r=>Number(r.id)===Number(edit.dataset.edit)));return;}const del=e.target.closest('[data-delete]');if(del){const row=data.records.find(r=>Number(r.id)===Number(del.dataset.delete));if(!await omeConfirm({title:'Delete Faculty Record?',message:`Delete the record for ${row.first_name} ${row.last_name}? This cannot be undone.`,action:'Delete record',destructive:true}))return;del.disabled=true;try{await request('delete-record',{id:Number(row.id)});await reload();renderResults();root.querySelector('.ter-feedback').textContent='Record deleted.';}catch(err){alert(err.message);del.disabled=false;}return;}const nav=e.target.closest('[data-page]');if(nav){page+=nav.dataset.page==='next'?1:-1;renderResults();}};
     if (window.TerPdfImport) window.TerPdfImport.mount(root,{data,period:filters.period,request,onSaved:async(period,message)=>{await reload();filters={period:String(period),college:'',department:'',search:''};page=1;draw();root.querySelector('.ter-feedback').textContent=message;}});
   }
   let loadToken=0;
   async function open(view, pageName) {
     const token=++loadToken, route=pageName==='summary'?'#/ter':'#/ter-'+pageName;
-    const previous = pageName === 'manage' ? filters : O.readFilters({ period: '', college: '', department: '' });
+    const canManage = pageName === 'manage' && O.Store.authenticated;
+    const previous = canManage ? filters : O.readFilters({ period: '', college: '', department: '' });
     view.innerHTML='<div class="card" role="status">Loading teaching efficiency ratings…</div>';
     try {
       const result=await request('data'); if(token!==loadToken||!view.isConnected||location.hash.split('?')[0]!==route)return;
-      root=view;data=result;terPage=pageName;isManage=pageName==='manage';
+      root=view;data=result;terPage=pageName==='manage'&&!canManage?'faculty':pageName;isManage=canManage;
       const period=previous&&(previous.period==='all'||data.periods.some(p=>String(p.id)===previous.period))?previous.period:String(data.periods[0]?.id||'');
       const periodRecords=data.records.filter(r=>matchesPeriod(r,period));
       const college=previous&&periodRecords.some(r=>r.college===previous.college)?previous.college:'';
       const department=previous&&periodRecords.some(r=>(!college||r.college===college)&&r.department===previous.department)?previous.department:'';
       filters={period,college,department,search:previous?.search||''};
       page=1;graphPage.college=graphPage.department=1;graphMobile=window.innerWidth<=600;draw();
+      if (pageName==='manage'&&!isManage) {
+        root.querySelector('.section-head h2').textContent='Teaching Efficiency Rating Data';
+        root.querySelector('.section-head p').textContent='Read-only access to faculty records and ratings.';
+      }
     }
     catch(e) {
       if (token !== loadToken || location.hash.split('?')[0] !== route) return;

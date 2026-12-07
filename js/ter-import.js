@@ -180,7 +180,7 @@
           if(excelHasCollege){collegeField.value='';collegeField.placeholder='College comes from each row';}
           else {collegeField.placeholder='Select or enter a college';if(!initial.college&&collegeField.value===initial.college&&result.inferredCollege){collegeField.value=result.inferredCollege;collegeField.dataset.detectedValue=result.inferredCollege;}}
           updatePeriodNote();
-          find('.ter-import-issues').innerHTML=result.issues.length?`<div class="ter-import-warning"><strong>Check the workbook</strong><ul>${result.issues.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'';
+          find('.ter-import-issues').innerHTML=result.issues.length?`<div class="ter-import-warning"><strong>Check the Workbook</strong><ul>${result.issues.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'';
           find('.ter-import-preview').hidden=true;excelPreview.hidden=false;redrawRecords();showExcelRow(0);review.hidden=false;
           status.textContent=`Found ${parsed.length} faculty records in ${find('.ter-import-sheet').value}. ${excelHasCollege?'Colleges come from each worksheet row.':collegeField.value?'Verify the college before saving.':'Enter the college before saving.'} Review every selected record.`;
           return;
@@ -201,7 +201,7 @@
         updatePeriodNote();
         const problems=pageResults.flatMap(r=>r.issues);if(!years.length||!sems.length)problems.unshift('The reporting period could not be read from every page. Verify it before saving.');
         if(pageResults.some(r=>!r.year||!r.semester))problems.unshift('Some page headers could not be read. Check their reporting period.');
-        find('.ter-import-issues').innerHTML=problems.length?`<div class="ter-import-warning"><strong>Pages needing attention</strong><ul>${problems.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'';
+        find('.ter-import-issues').innerHTML=problems.length?`<div class="ter-import-warning"><strong>Pages Needing Attention</strong><ul>${problems.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'';
         if(!parsed.length)throw Error('No faculty rows were recognised. The PDF may have no searchable text or use a different table layout.');
         const collegeNotice=college?(normalize(collegeField.value)===normalize(college.name)?`College suggested from ${college.source}; verify it.`:`The ${college.source} suggests ${college.name}; check the entered college.`):'College could not be identified; verify or enter it before saving.';
         redrawRecords();review.hidden=false;status.textContent=`Found ${parsed.length} faculty rows on ${pdf.numPages} pages. ${collegeNotice} Review every selected record.`;await showPage(1);

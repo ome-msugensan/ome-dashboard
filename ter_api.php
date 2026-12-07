@@ -27,7 +27,6 @@ try {
     $db = new PDO(sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $config['db_host'], $config['db_port'], $config['db_name']), $config['db_user'], $config['db_password'], [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES=>false]);
     $user = ome_current_user($db);
     if (!$user) ter_reply(401, ['error'=>'Please sign in.']);
-    if ($user['role'] !== 'admin') ter_reply(403, ['error'=>'Administrator access is required for faculty evaluation records.']);
     $action = $_GET['action'] ?? '';
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     if ($method === 'GET' && $action === 'data') {
@@ -40,6 +39,7 @@ try {
         ter_reply(200, ['periods'=>$periods, 'questions'=>$questions, 'records'=>$records, 'directory'=>$directory]);
     }
     if ($method !== 'POST') ter_reply(404, ['error'=>'Route not found.']);
+    if ($user['role'] !== 'admin') ter_reply(403, ['error'=>'Administrator access is required to change faculty evaluation records.']);
     if (($_SERVER['HTTP_ORIGIN'] ?? '') !== rtrim((string) ($config['app_origin'] ?? ''), '/')) ter_reply(403, ['error'=>'Request origin is not allowed.']);
     if (!str_starts_with(strtolower($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json')) ter_reply(415, ['error'=>'JSON required.']);
     if ((int)($_SERVER['CONTENT_LENGTH'] ?? 0)>1000000) ter_reply(413, ['error'=>'Request is too large.']);
