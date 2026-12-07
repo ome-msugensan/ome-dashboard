@@ -16,7 +16,11 @@
   function authed() { return Store.authenticated; }
 
   function render(el) {
-    if (!authed()) return login(el);
+    if (!authed()) {
+      el.innerHTML = `<div class="section-head"><div><h2>Survey Response Management</h2><p class="muted">Read-only access to survey dataset information.</p></div></div>
+        ${datasetSummary(false)}<p><a href="#/reports">View survey reports and summarized findings</a></p>`;
+      return;
+    }
     el.innerHTML = `
       <div class="section-head"><div><h2>Survey Response Management</h2><p class="muted">For authorized OME personnel only.</p></div></div>
       <div class="subtabs">${[['import', 'Import Survey Results'], ['respondents', 'Respondent Details'], ['validate', 'Validate Response Counts'], ['categories', 'Manage Reporting Categories'], ['findings', 'Upload Summarized Findings']]
@@ -25,10 +29,6 @@
     el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(el); });
     const pane = el.querySelector('#pane');
     ({ import: importPane, respondents: target => respondentsPane(target), validate: validatePane, categories: categoriesPane, findings: findingsPane })[tab](pane, () => render(el));
-  }
-
-  function login(el) {
-    el.innerHTML = '<div class="card login"><h2>Admin Sign-In Required</h2><p>Sign in with an OME staff account to manage survey data.</p><a class="btn" href="#/login">Sign in</a></div>';
   }
 
   async function respondentsPane(pane, offset = 0) {
@@ -73,27 +73,29 @@
   }
 
   /* ---------- Import ---------- */
-  function importPane(pane, rerender) {
+  function datasetSummary(showExport) {
     const meta = Store.importMeta();
     const counts = Store.surveyCounts();
-    pane.innerHTML = `<div class="grid g2">
-      <div class="card"><h3>Import Survey Results</h3>
-        <p class="small">Upload the CSV from the Google Sheet (<i>File → Download → Comma-separated values</i>) or from Google Forms (<i>Responses → Download responses</i>).
-        Names, contact numbers, e-mails and staff names are removed during import. Only the anonymized answers are kept.</p>
-        <div class="dropzone" id="dz"><p><b>Drop the CSV file here</b> or</p><label class="btn ghost">Choose file<input type="file" accept=".csv,text/csv" id="file" hidden></label></div>
-        <div id="preview" style="margin-top:14px"></div>
-      </div>
-      <div class="card"><h3>Current Dataset</h3>
+    return `<div class="card"><h3>Current Dataset</h3>
         <table><tbody>
           <tr><td>Source</td><td>${esc(meta.source)}${meta.builtIn ? ' <span class="pill neutral">built-in</span>' : ''}</td></tr>
           <tr><td>${meta.builtIn ? 'Exported' : 'Imported'}</td><td>${esc(displayDate(meta.exported || meta.importedAt))}</td></tr>
           <tr><td>Responses from sheet</td><td>${fmt.num(counts.base)}</td></tr>
           <tr><td>Submitted on this site</td><td>${fmt.num(counts.submissions)}</td></tr>
         </tbody></table>
-        <div class="btn-row" style="margin-top:14px">
+        ${showExport ? `<div class="btn-row" style="margin-top:14px">
           <button class="btn subtle" id="exportSubs" ${counts.submissions ? '' : 'disabled'}>Export site submissions (CSV)</button>
-        </div>
-      </div></div>`;
+        </div>` : ''}</div>`;
+  }
+
+  function importPane(pane, rerender) {
+    pane.innerHTML = `<div class="grid g2">
+      <div class="card"><h3>Import Survey Results</h3>
+        <p class="small">Upload the CSV from the Google Sheet (<i>File → Download → Comma-separated values</i>) or from Google Forms (<i>Responses → Download responses</i>).
+        Names, contact numbers, e-mails and staff names are removed during import. Only the anonymized answers are kept.</p>
+        <div class="dropzone" id="dz"><p><b>Drop the CSV file here</b> or</p><label class="btn ghost">Choose file<input type="file" accept=".csv,text/csv" id="file" hidden></label></div>
+        <div id="preview" style="margin-top:14px"></div>
+      </div>${datasetSummary(true)}</div>`;
 
     const dz = pane.querySelector('#dz'), file = pane.querySelector('#file');
     const read = f => { const r = new FileReader(); r.onload = () => preview(pane, f.name, r.result, rerender); r.readAsText(f); };
@@ -182,7 +184,7 @@
         These responses are still counted under the domain office the client chose; the extra answer is ignored.</div>` : ''}
       ${noUnit.length ? `<p class="small muted">${noUnit.length} responses chose a domain office but no sub-office or department. They are reported as “office-level / not specified”.</p>` : ''}
       ${noCC ? `<p class="small muted">${noCC} responses have no CC1 answer.</p>` : ''}
-      <div class="card" style="margin-top:16px"><h3>Responses by Office and ${pt === 'year' ? 'Year' : pt === 'quarter' ? 'Quarter' : pt}</h3>
+      <div class="card" style="margin-top:16px"><h3>Responses by Office and ${pt.charAt(0).toUpperCase() + pt.slice(1)}</h3>
         <p class="small muted">Type the number of clients each office served in a period (from its logbook or transaction records) to compute the response rate. Leave blank if not tracked.</p>
         <div class="table-wrap"><table id="vt"><thead><tr><th>Office</th>${periods.map(p => `<th class="num">${periodLabel(p)}</th>`).join('')}<th class="num">Total</th></tr></thead><tbody>
         ${offices.map(o => {

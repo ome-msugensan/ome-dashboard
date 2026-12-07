@@ -10,14 +10,14 @@
     licensure: { programs: 12, periods: 183, firstTakers: 8985, firstPassers: 6992, overallTakers: 13443, overallPassers: 8256 },
     kpi: { directions: 8, kpis: 42, actuals: 30 },
     finance: {
-      headline: 'Release rates held at 93–97% almost every year', low: 93, high: 97,
+      headline: 'Release Rates Held at 93–97% Almost Every Year', low: 93, high: 97,
       series: [{ label: '2020', value: 92.6 }, { label: '2021', value: 96.1 }, { label: '2022', value: 94.4 }, { label: '2023', value: 95.9 }, { label: '2024', value: 97.2 }, { label: '2025', value: 37.1 }, { label: '2026', value: 92.8 }]
     },
     publications: { publications: 55, authors: 93, departments: 19, series: [] },
     annual: { note: 'Browse the university’s annual reports and previous editions.' },
     posts: [
       { title: 'OME Branding', desc: 'The new look of the Office of Monitoring and Evaluation.', image: 'img/posts/ome-branding.jpg', href: 'https://www.facebook.com/share/p/18bG3j1skB/' },
-      { title: 'Top 5 Academic Departments in Scopus-indexed publications', desc: 'Departments with the highest number of Scopus-indexed publications in 2026.', image: 'img/posts/scopus-departments.jpg', href: 'https://www.facebook.com/share/p/19pkY31X4Q/' },
+      { title: 'Top 5 Academic Departments in Scopus-Indexed Publications', desc: 'Departments with the highest number of Scopus-indexed publications in 2026.', image: 'img/posts/scopus-departments.jpg', href: 'https://www.facebook.com/share/p/19pkY31X4Q/' },
       { title: 'Top 3 Offices in Client Satisfaction Survey', desc: 'The offices with the highest Client Satisfaction Survey results.', image: 'img/posts/top-offices-css.jpg', href: 'https://www.facebook.com/share/p/1FgwHW59wi/' }
     ]
   };
@@ -30,7 +30,7 @@
   const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 
-  let data = clone(DEFAULTS), saved = clone(DEFAULTS), live = {}, canEdit = false, editMode = false, root = null, charts = [], loaded = false, isAdmin = false, signedIn = false;
+  let data = clone(DEFAULTS), saved = clone(DEFAULTS), live = {}, canEdit = false, editMode = false, root = null, charts = [], loaded = false, signedIn = false;
   const longDate = value => value ? new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(value + 'T00:00:00Z')) : '';
   const quarterLabel = value => value ? 'Quarter ' + value.slice(-1) + ', ' + value.slice(0, 4) : 'No reporting quarter';
   const context = text => text ? `<p class="hp-card-text hp-card-period">${esc(text)}</p>` : '';
@@ -64,7 +64,7 @@
     Chart.defaults.font.family = '"Poppins", system-ui, sans-serif';
     Chart.defaults.color = MUTED;
     draw('surveys', c => donut(c, data.surveys.score, 100, MAROON, ['Rating', 'Remaining']));
-    draw('ter', c => donut(c, data.ter.score, 100, GOLD, ['Average rating', 'Remaining']));
+    draw('ter', c => donut(c, data.ter.score, 100, GOLD, ['Average Rating', 'Remaining']));
     draw('kpi', c => donut(c, Number(data.kpi.withActuals ?? data.kpi.actuals), Number(data.kpi.kpis), MAROON, ['KPIs with yearly actuals', 'Awaiting actuals']));
     draw('finance', c => {
       const series = data.finance.series;
@@ -93,8 +93,7 @@
   function head(kind, key) {
     return `<div class="hp-card-head"><span class="hp-card-kind">${esc(kind)}</span><button class="hp-card-edit" type="button" data-edit="${key}" aria-label="Edit ${esc(kind)} figures">Edit</button></div>`;
   }
-  function more(href, label, adminOnly) {
-    if (adminOnly && !isAdmin) return '<span class="hp-card-note">Detailed page is for OME administrators</span>';
+  function more(href, label) {
     return `<a class="hp-card-more" href="${href}">${esc(label)} ${arrow}</a>`;
   }
   function stat(value, label) { return `<div class="hp-stat"><span class="hp-stat-n">${esc(value)}</span><span class="hp-stat-l">${esc(label)}</span></div>`; }
@@ -110,20 +109,20 @@
     const low = d.finance.low, high = d.finance.high;
     return `
       <article class="hp-card" data-card="surveys">${head('Surveys', 'surveys')}
-        ${ring('surveys', pct(d.surveys.score), d.surveys.label, `Overall satisfaction rating ${pct(d.surveys.score)}`)}
-        <p class="hp-card-title">Overall satisfaction rating</p>
+        ${ring('surveys', pct(d.surveys.score), d.surveys.label, `Overall Satisfaction Rating ${pct(d.surveys.score)}`)}
+        <p class="hp-card-title">Overall Satisfaction Rating</p>
         <p class="hp-card-text"><span class="hp-pill">${esc(d.surveys.label)}</span> ${d.surveys.mean == null ? 'Awaiting rated responses' : `Weighted mean ${esc(d.surveys.mean)} / 5`}</p>
         ${context(d.surveys.from ? `${longDate(d.surveys.from)} to ${longDate(d.surveys.to)}` : snapshot('surveys'))}
         ${more('#/dashboard', 'Open survey dashboard')}</article>
       <article class="hp-card" data-card="ter">${head('Teaching Efficiency Rating', 'ter')}
         ${ring('ter', pct(d.ter.score), 'out of 100', `Average teaching efficiency rating ${pct(d.ter.score)}`)}
-        <p class="hp-card-title">Average rating</p>
+        <p class="hp-card-title">Average Rating</p>
         <p class="hp-card-text">Across ${num(d.ter.records)} faculty records</p>
         ${context(d.ter.period || snapshot('ter'))}
-        ${more('#/ter' + (d.ter.periodId ? '?period=' + encodeURIComponent(d.ter.periodId) : ''), 'View teaching efficiency results', true)}</article>
+        ${more('#/ter' + (d.ter.periodId ? '?period=' + encodeURIComponent(d.ter.periodId) : ''), 'View teaching efficiency results')}</article>
       <article class="hp-card" data-card="kpi">${head('University KPIs', 'kpi')}
         ${ring('kpi', `${num(d.kpi.withActuals ?? d.kpi.actuals)}/${num(d.kpi.kpis)}`, 'KPIs with actuals', `${d.kpi.withActuals ?? d.kpi.actuals} of ${d.kpi.kpis} KPIs have yearly actuals recorded`)}
-        <p class="hp-card-title">${num(d.kpi.directions)} strategic directions</p>
+        <p class="hp-card-title">${num(d.kpi.directions)} Strategic Directions</p>
         <p class="hp-card-text">${num(d.kpi.kpis)} KPIs monitored, ${num(d.kpi.actuals)} yearly actuals recorded</p>
         ${context(d.kpi.firstYear ? (d.kpi.firstYear === d.kpi.lastYear ? String(d.kpi.firstYear) : `${d.kpi.firstYear}–${d.kpi.lastYear}`) : snapshot('kpi'))}
         ${more('#/kpi', 'Explore university indicators')}</article>
@@ -134,7 +133,7 @@
         ${context(d.finance.coverage || snapshot('finance'))}
         ${more('#/finance', 'Explore financial performance')}</article>
       <article class="hp-card" data-card="publications">${head('Publications', 'publications')}
-        <p class="hp-card-title">Scopus-indexed research</p>
+        <p class="hp-card-title">Scopus-Indexed Research</p>
         <div class="hp-stats">${stat(num(d.publications.publications), 'Distinct publications')}${stat(num(d.publications.authors), 'Contributing authors')}${stat(num(d.publications.departments), 'Departments / laboratories')}</div>
         ${pubSeries ? '<div class="hp-line hp-line-short"><canvas role="img" aria-label="Publications per year"></canvas></div>' : ''}
         ${context(live.publications && !editMode ? 'MSU–General Santos · All publication years' : snapshot('publications'))}
@@ -143,7 +142,7 @@
         <div class="hp-licensure">
           <div class="hp-bars"><canvas role="img" aria-label="Takers and passers: first-time ${num(l.firstTakers)} and ${num(l.firstPassers)}, all takers ${num(l.overallTakers)} and ${num(l.overallPassers)}"></canvas></div>
           <div class="hp-licensure-text">
-            <p class="hp-card-title">${num(l.programs)} programs with examination records</p>
+            <p class="hp-card-title">${num(l.programs)} Programs with Examination Records</p>
             <p class="hp-card-text">${num(l.periods)} matching examination periods, MSU-GSC takers</p>
             <div class="hp-stats">${stat(num(l.firstTakers), 'First-time takers')}${stat(num(l.firstPassers), `First-time passers${l.firstTakers > 0 ? ' (' + pct(firstRate) + ')' : ''}`)}${stat(num(l.overallTakers), 'Overall takers')}${stat(num(l.overallPassers), `Overall passers${l.overallTakers > 0 ? ' (' + pct(overallRate) + ')' : ''}`)}</div>
             ${context(live.licensure && !editMode ? 'All exam periods for active programs' : snapshot('licensure'))}
@@ -177,7 +176,7 @@
       }
       const source = window.OMEFinanceFigures;
       if (source) Object.assign(data.finance, {
-        headline: 'Annual allotment release rates',
+        headline: 'Annual Allotment Release Rates',
         coverage: 'Fiscal years 2020–2025 · 2026 through July',
         series: source.years.map((year, i) => ({ label: String(year), value: +(source.release.allot[i] / source.release.approp[i] * 100).toFixed(1) }))
       });
@@ -200,9 +199,9 @@
 
   /* ---------- editing ---------- */
   const SPECS = {
-    asOf: { title: 'Date note', fields: [['asOf', 'Figures as of', 'text', 'e.g. November 2026']] },
-    surveys: { title: 'Surveys', fields: [['surveys.score', 'Overall satisfaction rating (%)', 'number'], ['surveys.label', 'Rating wording', 'text'], ['surveys.mean', 'Weighted mean (out of 5)', 'number']] },
-    ter: { title: 'Teaching Efficiency Rating', fields: [['ter.score', 'Average rating (out of 100)', 'number'], ['ter.records', 'Faculty records', 'int']] },
+    asOf: { title: 'Date Note', fields: [['asOf', 'Figures as of', 'text', 'e.g. November 2026']] },
+    surveys: { title: 'Surveys', fields: [['surveys.score', 'Overall Satisfaction Rating (%)', 'number'], ['surveys.label', 'Rating wording', 'text'], ['surveys.mean', 'Weighted mean (out of 5)', 'number']] },
+    ter: { title: 'Teaching Efficiency Rating', fields: [['ter.score', 'Average Rating (out of 100)', 'number'], ['ter.records', 'Faculty records', 'int']] },
     kpi: { title: 'University KPIs', fields: [['kpi.directions', 'Strategic directions', 'int'], ['kpi.kpis', 'KPIs monitored', 'int'], ['kpi.actuals', 'Yearly actuals recorded', 'int']] },
     finance: { title: 'Financial Performance', fields: [['finance.headline', 'Headline', 'text'], ['finance.low', 'Band low (%)', 'number'], ['finance.high', 'Band high (%)', 'number'], ['finance.series', 'Release rate per year, one "year: percent" per line', 'series']] },
     publications: { title: 'Publications', fields: [['publications.publications', 'Distinct publications', 'int'], ['publications.authors', 'Contributing authors', 'int'], ['publications.departments', 'Departments / laboratories', 'int'], ['publications.series', 'Publications per year (optional), one "year: count" per line. Leave empty to hide the chart.', 'series']] },
@@ -283,7 +282,7 @@
     const rowHtml = post => `<div class="hp-post-row" data-row data-image="${esc(post.image || '')}"><label>Title<input type="text" maxlength="100" data-title value="${esc(post.title)}"></label>
       <label>Short description<textarea rows="2" maxlength="200" data-desc>${esc(post.desc)}</textarea></label>
       <label>Facebook post link<input type="text" data-href value="${esc(post.href)}" placeholder="https://www.facebook.com/share/p/..."></label><button type="button" class="hp-btn hp-btn-outline" data-remove>Remove</button></div>`;
-    const el = dialog('Edit posts', `<p class="hp-dialog-hint">Each card links to its Facebook post. Up to 6 posts. The picture of an existing card stays the same.</p><div data-rows>${data.posts.map(rowHtml).join('')}</div><button type="button" class="hp-btn hp-btn-outline" data-add>Add a post</button>`, async dialogEl => {
+    const el = dialog('Edit Posts', `<p class="hp-dialog-hint">Each card links to its Facebook post. Up to 6 posts. The picture of an existing card stays the same.</p><div data-rows>${data.posts.map(rowHtml).join('')}</div><button type="button" class="hp-btn hp-btn-outline" data-add>Add a post</button>`, async dialogEl => {
       const next = clone(data);
       next.posts = [...dialogEl.querySelectorAll('[data-row]')].map(row => {
         const href = row.querySelector('[data-href]').value.trim();
@@ -308,7 +307,7 @@
 
   /* ---------- public entry ---------- */
   async function mount(rootEl, options) {
-    root = rootEl; isAdmin = Boolean(options?.isAdmin); signedIn = Boolean(options?.signedIn); editMode = false; loaded = false; canEdit = false;
+    root = rootEl; signedIn = Boolean(options?.signedIn); editMode = false; loaded = false; canEdit = false;
     render();
     if (root.dataset.hpBound) return load();
     root.dataset.hpBound = '1';

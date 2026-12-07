@@ -87,9 +87,10 @@ function home_publications(PDO $db): array {
     return ['publications' => count($titles), 'authors' => count($authors), 'departments' => count($departments), 'series' => array_slice($series, -8)];
 }
 
-function home_dashboard_summary(PDO $db, bool $includeTeaching): array {
+function home_dashboard_summary(PDO $db): array {
     $sources = [
         'surveys' => fn() => home_surveys($db),
+        'ter' => fn() => home_teaching($db),
         'licensure' => fn() => home_licensure($db),
         'kpi' => fn() => $db->query("SELECT (SELECT COUNT(*) FROM university_kpi_directions) AS directions,
             (SELECT COUNT(*) FROM university_kpi_indicators) AS kpis,
@@ -101,7 +102,6 @@ function home_dashboard_summary(PDO $db, bool $includeTeaching): array {
             FROM infrastructure_reports GROUP BY period ORDER BY period DESC LIMIT 1')->fetch() ?: ['period' => '', 'projects' => 0, 'completed' => 0],
         'annual' => fn() => $db->query('SELECT COUNT(*) AS reports, MAX(report_year) AS latestYear FROM annual_reports')->fetch()
     ];
-    if ($includeTeaching) $sources['ter'] = fn() => home_teaching($db);
     $summaries = [];
     foreach ($sources as $name => $read) {
         try { $summaries[$name] = $read(); }

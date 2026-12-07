@@ -5,7 +5,7 @@
     { routes: ['evaluate'], survey: 'form', styles: ['survey'], files: ['survey.js'] },
     { routes: ['dashboard'], survey: 'dashboard', chart: true, files: ['dashboard.js'] },
     { routes: ['quality'], survey: 'quality', chart: true, files: ['dashboard.js'] },
-    { routes: ['reports'], survey: 'rows', files: ['reports.js'] },
+    { routes: ['reports'], survey: 'rows', styles: ['reports'], files: ['reports.js'] },
     { routes: ['admin'], survey: 'admin', files: ['admin.js'] },
     { routes: ['licensure', 'licensure-topnotchers', 'licensure-manage'], chartRoutes: ['licensure'], files: ['licensure.js'] },
     { routes: ['kpi', 'kpi-manage'], styles: ['kpi'], files: ['kpi.js'] },
@@ -17,7 +17,7 @@
     { routes: ['change-history'], files: ['change-history.js'] },
     { routes: ['directory-settings'], styles: ['kpi', 'directory-settings'], files: ['directory-settings.js'] },
     { routes: ['ter', 'ter-performance', 'ter-faculty'], styles: ['ter'], files: ['ter-report.js', 'ter.js'] },
-    { routes: ['ter-manage'], styles: ['ter'], files: ['ter-pdf-parser.js', 'ter-import.js', 'ter-report.js', 'ter.js'] }
+    { routes: ['ter-manage'], styles: ['ter'], adminFiles: ['ter-pdf-parser.js', 'ter-import.js'], files: ['ter-report.js', 'ter.js'] }
   ];
   const scripts = new Map();
   const styles = new Map();
@@ -25,9 +25,27 @@
   let chartRequest;
   const revision = '20261122-optimization-v1';
   const scriptRevisions = Object.fromEntries([
-    'annual-report.js', 'dashboard.js', 'directory-settings.js', 'finance.js', 'infrastructure.js',
-    'kpi.js', 'licensure.js', 'publications.js', 'reports.js', 'ter.js'
+    'dashboard.js', 'directory-settings.js', 'finance.js',
+    'kpi.js', 'licensure.js', 'publications.js', 'reports.js'
   ].map(file => [file, '20261122-workspace-v1']));
+  for (const file of ['admin.js', 'change-history.js', 'directory-settings.js', 'infrastructure.js', 'kpi.js', 'licensure.js', 'publications.js', 'survey.js', 'ter.js', 'users.js']) {
+    scriptRevisions[file] = '20261123-viewer-access';
+  }
+  for (const file of ['change-history.js', 'infrastructure.js', 'publications.js', 'ter.js']) {
+    scriptRevisions[file] = '20261123-viewer-navigation';
+  }
+  scriptRevisions['annual-reader.js'] = scriptRevisions['annual-report.js'] = '20261123-annual-reports-saved-list';
+  for (const file of ['admin.js', 'change-history.js', 'core.js', 'dashboard.js', 'infrastructure.js', 'licensure.js',
+    'publications.js', 'scopus-review.js', 'ter.js', 'ter-import.js', 'users.js']) {
+    scriptRevisions[file] = '20261124-title-case';
+  }
+
+  scriptRevisions['infrastructure.js'] = '20261124-target-actual';
+
+  scriptRevisions['scopus-review.js'] = scriptRevisions['publications.js'] = '20261206-csv-only';
+
+  scriptRevisions['directory-settings.js'] = '20261124-centered-affiliations';
+  scriptRevisions['reports.js'] = '20261126-report-narrative';
 
   function loadScript(file) {
     if (!scripts.has(file)) {
@@ -91,7 +109,8 @@
     const script = loadScript('core.js').then(async () => {
       OME.Store.setUser(user);
       const survey = section.survey ? OME.Store.loadSurvey(section.survey) : null;
-      const files = section.files.reduce((ready, file) => ready.then(() => loadScript(file)), Promise.resolve());
+      const modules = user?.role === 'admin' && section.adminFiles ? [...section.adminFiles, ...section.files] : section.files;
+      const files = modules.reduce((ready, file) => ready.then(() => loadScript(file)), Promise.resolve());
       const [state] = await Promise.all([survey, files]);
       return state;
     });

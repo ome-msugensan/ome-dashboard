@@ -41,6 +41,7 @@
   }
 
   function render(el, opts) {
+    const readOnly = Store.user?.role === 'viewer';
     const F = Store.form;
     const CONSENT = F.consent;
     const GENDERS = F.genders.concat(['Other']);
@@ -56,7 +57,7 @@
         <i>Tulungan kaming mapabuti ang aming serbisyo sa pamamagitan ng pagsusuri sa opisinang inyong pinuntahan.</i></p>
       </div></div>
       <form id="cssForm" novalidate>
-        <p class="survey-required-note">Fields marked <span aria-hidden="true">*</span> are required.</p>
+        ${readOnly ? '<p class="card">Read-only preview. Survey submissions are unavailable for viewer accounts.</p>' : '<p class="survey-required-note">Fields marked <span aria-hidden="true">*</span> are required.</p>'}
         <div class="card">
           <h3>Data Privacy Notice</h3>
           <div class="privacy-copy">${F.intro.split(/\n+/).map(p => `<p>${esc(p)}</p>`).join('')}</div>
@@ -118,7 +119,7 @@
           <div class="field"><label for="comment">Comments and recommendations <span class="muted small">(optional)</span><span class="tl">Mga komento at rekomendasyon</span></label><textarea id="comment" name="comment"></textarea></div>
           <div class="honeypot" aria-hidden="true"><label for="website">Website</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
           <div id="formError" class="error-text" role="alert" tabindex="-1"></div>
-          <div class="btn-row"><button class="btn" type="submit">Submit evaluation</button></div>
+          ${readOnly ? '' : '<div class="btn-row"><button class="btn" type="submit">Submit evaluation</button></div>'}
         </div>
       </form>
     </div>`;
@@ -139,6 +140,11 @@
     }
     officeSel.addEventListener('change', fillUnits);
     fillUnits();
+    if (readOnly) {
+      for (const field of form.querySelectorAll('input, select, textarea')) field.disabled = true;
+      form.addEventListener('submit', event => event.preventDefault());
+      return;
+    }
     [['gender', 'genderOther'], ['ctype', 'ctypeOther']].forEach(([sel, other]) =>
       form[sel].addEventListener('change', () => { form[other].hidden = form[sel].value !== 'Other'; }));
 

@@ -217,7 +217,7 @@
     const sortedDims = [...dims].sort((a, b) => b.pct - a.pct);
     const offices = [...groupBy(rows, r => filters.office ? (r.unit || '(Office-level)') : r.office)]
       .map(([o, rs]) => ({ o, n: rs.length, ...summarize(rs) })).filter(o => o.n >= st.minResponses).sort((a, b) => b.css - a.css);
-    const unitWord = filters.office ? 'units' : 'offices';
+    const unitWord = filters.office ? 'Units' : 'Offices';
 
     const li = (name, pct, n) => `<li><span>${name}${n != null ? ` <span class="muted small">(${n})</span>` : ''}</span><div class="bar"><span style="width:${pct}%;background:${pct >= st.target ? C.brand : C.gold}"></span></div><b class="num" style="text-align:right">${fmt.pct(pct)}</b></li>`;
     const low = offices.filter(o => o.css < st.target).sort((a, b) => a.css - b.css);
@@ -231,7 +231,7 @@
         </div>
         <div class="card"><h3>Areas Needing Improvement</h3><p class="small muted">Below the ${st.target}% satisfaction target.</p>
           <h4 class="muted">Dimensions</h4><ul class="rank-list">${lowDims.slice(0, 4).map(d => li(`${d.q.code} ${esc(d.q.short)}`, d.pct)).join('') || '<li class="muted">All dimensions meet the target.</li>'}</ul>
-          <h4 class="muted" style="margin-top:14px">${unitWord[0].toUpperCase() + unitWord.slice(1)}</h4><ul class="rank-list">${low.slice(0, 5).map(o => li(esc(o.o), o.css, o.n)).join('') || `<li class="muted">All ranked ${unitWord} meet the target.</li>`}</ul>
+          <h4 class="muted" style="margin-top:14px">${unitWord}</h4><ul class="rank-list">${low.slice(0, 5).map(o => li(esc(o.o), o.css, o.n)).join('') || `<li class="muted">All ranked ${unitWord.toLowerCase()} meet the target.</li>`}</ul>
         </div>
       </div>
       <div class="grid g2">

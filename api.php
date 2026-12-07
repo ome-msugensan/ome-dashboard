@@ -94,8 +94,8 @@ require_once __DIR__ . '/private/auth.php';
 require_once __DIR__ . '/private/change_history.php';
 require_once __DIR__ . '/private/organization_directory.php';
 function require_admin(PDO $db): array {
-    $user = ome_current_user($db);
-    if (($user['role'] ?? '') !== 'admin') reject(401, 'Please sign in as an administrator');
+    $user = require_user($db);
+    if ($user['role'] !== 'admin') reject(403, 'Administrator access is required');
     return $user;
 }
 function require_user(PDO $db): array {
@@ -183,7 +183,7 @@ try {
         $user = require_user($db);
         $scope = $_GET['scope'] ?? 'legacy';
         if (!in_array($scope, ['legacy', 'form', 'dashboard', 'quality', 'rows', 'admin'], true)) reject(400, 'Unknown survey section');
-        if ($scope === 'admin' && $user['role'] !== 'admin') reject(403, 'Administrator access required');
+        if ($scope === 'admin' && $user['role'] === 'viewer') reject(403, 'Survey management is not available to viewer accounts');
         $result = [
             'form' => $form, 'lists' => $lists, 'authenticated' => $user['role'] === 'admin',
             'user' => ome_public_user($user)
@@ -227,6 +227,10 @@ try {
                 $result['offices'][] = ome_organization_names($directory, $row['office'])[0];
             }
             $result['offices'] = array_values(array_unique($result['offices']));
+            if ($user['role'] !== 'admin') {
+                $result['importMeta'] = json_decode($saved['import_meta_json'] ?? '{}', true) ?: [];
+                send(200, $result);
+            }
         } else {
             $result['baseRows'] = [];
             $result['submissions'] = [];
@@ -371,7 +375,11 @@ try {
         send(200, ['ok' => true]);
     }
     if ($method === 'GET' && $action === 'users') {
-        require_admin($db);
+        $user = require_user($db);
+        if ($user['role'] !== 'admin') {
+            $counts = $db->query('SELECT role, active, COUNT(*) AS total FROM ome_users GROUP BY role, active ORDER BY role, active DESC')->fetchAll();
+            send(200, ['counts' => $counts]);
+        }
         $users = $db->query('SELECT id,full_name,email,role,category,active,created_at FROM ome_users ORDER BY created_at DESC,id DESC')->fetchAll();
         send(200, ['users' => $users]);
     }
@@ -398,9 +406,9 @@ try {
         send(201, ['ok' => true]);
     }
     if ($method === 'POST' && $action === 'submissions') {
-        $db->exec('DELETE FROM respondent_details WHERE created_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 3 YEAR)');
         $submissionUser = require_user($db);
         if ($submissionUser['role'] === 'viewer') reject(403, 'View-only accounts cannot submit surveys');
+        $db->exec('DELETE FROM respondent_details WHERE created_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 3 YEAR)');
         $input = body();
         if (($input['consent'] ?? false) !== true) reject(400, 'Consent is required');
         $details = [

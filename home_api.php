@@ -73,7 +73,7 @@ try {
         try { $row = $db->query('SELECT content, updated_at FROM home_highlights WHERE id = 1')->fetch(); }
         catch (PDOException $e) { if ($e->getCode() !== '42S02') throw $e; $row = false; } // table not installed yet: the homepage shows its original values
         $content = $row ? json_decode($row['content'], true) : null;
-        home_send(200, ['content' => is_array($content) ? $content : null, 'updatedAt' => $row['updated_at'] ?? null, 'canEdit' => $isAdmin, 'summary' => $user ? home_dashboard_summary($db, $isAdmin) : []]);
+        home_send(200, ['content' => is_array($content) ? $content : null, 'updatedAt' => $row['updated_at'] ?? null, 'canEdit' => $isAdmin, 'summary' => $user ? home_dashboard_summary($db) : []]);
     }
     if ($method !== 'POST') home_send(404, ['error' => 'Route not found.']);
     if (($_SERVER['HTTP_ORIGIN'] ?? '') !== rtrim((string) ($config['app_origin'] ?? ''), '/')) home_send(403, ['error' => 'Request origin is not allowed.']);

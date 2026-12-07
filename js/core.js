@@ -297,7 +297,7 @@
     canvas.setAttribute('aria-label', title);
     const table = document.createElement('details');
     table.className = 'ome-chart-data';
-    table.innerHTML = `<summary>View chart data</summary><div class="table-wrap"><table>
+    table.innerHTML = `<summary>View Chart Data</summary><div class="table-wrap"><table>
       <caption>${esc(title)}</caption><thead><tr><th scope="col">Category</th>${datasets.map(series => `<th scope="col">${esc(series.label || 'Value')}</th>`).join('')}</tr></thead>
       <tbody>${labels.map((label, i) => `<tr><th scope="row">${esc(label)}</th>${datasets.map(series => `<td>${esc(series.data[i] ?? '—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     canvas.parentElement.after(table);

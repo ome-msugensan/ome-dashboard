@@ -135,7 +135,7 @@ body.is-home > .pattern-strip, body.is-home footer.site { display: none; }
 .hp-footer-brand img { display: block; height: 56px; width: auto; align-self: flex-start; }
 .hp-footer-brand p { margin: 0; max-width: 300px; color: var(--hp-body); font-size: 14px; line-height: 1.6; }
 .hp-footer-col { display: flex; flex-direction: column; gap: 10px; color: var(--hp-body); font-size: 14px; }
-.hp-footer-col h3 { margin: 0; color: var(--hp-ink); font: 700 13px "Poppins", system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.hp-footer-col h3 { margin: 0; color: var(--hp-ink); font: 700 13px "Poppins", system-ui, sans-serif; letter-spacing: .08em; }
 .hp-footer-col a[hidden] { display: none; }
 .hp-footer-bottom { max-width: 1240px; margin: 0 auto; padding: 0 32px 32px; color: var(--hp-muted); font-size: 13px; }
 .hp-footer-bottom div { padding-top: 20px; border-top: 1px solid var(--hp-line); }

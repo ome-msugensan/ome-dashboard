@@ -8,23 +8,24 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" href="img/favicon.png">
-  <link rel="stylesheet" href="css/styles.css?v=20261122-optimization-v1">
+  <link rel="stylesheet" href="css/styles.css?v=20261124-centered-numbers">
   <template id="ome-section-styles">
+  <link rel="stylesheet" href="css/reports.css?v=20261126-letterhead">
   <link rel="stylesheet" href="css/survey.css?v=20261108-title-case-v7">
-  <link rel="stylesheet" href="css/kpi.css?v=20261122-title-seals-v1">
-  <link rel="stylesheet" href="css/infrastructure.css?v=20261122-workspace-v1">
+  <link rel="stylesheet" href="css/kpi.css?v=20261123-viewer-access">
+  <link rel="stylesheet" href="css/infrastructure.css?v=20261124-target-actual">
   <link rel="stylesheet" href="css/finance.css?v=20261108-title-case-v3">
-  <link rel="stylesheet" href="css/publications.css?v=20261122-workspace-v1">
+  <link rel="stylesheet" href="css/publications.css?v=20261202-change-log">
   <link rel="stylesheet" href="css/annual-report.css?v=20261115-confirm-v1">
   <link rel="stylesheet" href="css/annual-reader.css?v=20261110-annual-reader-v2">
-  <link rel="stylesheet" href="css/ter.css?v=20261108-ter-detail-v51">
+  <link rel="stylesheet" href="css/ter.css?v=20261123-faculty-period">
   <link rel="stylesheet" href="css/directory-settings.css?v=20261122-title-seals-v1">
   </template>
   <link id="ome-shared-styles" rel="stylesheet" href="css/motion.css?v=20261114-motion-v2">
   <link rel="stylesheet" href="css/confirm-dialog.css?v=20261115-confirm-v1">
-  <link rel="stylesheet" href="css/home.css?v=20261118-home-cards-v2">
+  <link rel="stylesheet" href="css/home.css?v=20261124-title-case">
   <link rel="stylesheet" href="css/navigation.css?v=7">
-  <link rel="stylesheet" href="css/workspace.css?v=2">
+  <link rel="stylesheet" href="css/workspace.css?v=20261124-centered-affiliations">
   <style>
     .auth-wrap { display: grid; place-items: center; min-height: min(650px, 75vh); padding: 36px 16px; }
     .auth-card { width: min(100%, 440px); padding: 32px; border: 1px solid #e5dce4; border-top: 5px solid #720455; border-radius: 16px; background: #fff; box-shadow: 0 12px 32px rgba(52,11,42,.09); }
@@ -58,7 +59,7 @@
         <div class="mobile-nav-section"><button type="button" class="mobile-nav-heading">Infrastructure Projects</button><a href="#/infrastructure" data-route="infrastructure">Project Dashboard</a><a href="#/infrastructure-manage" data-route="infrastructure-manage" data-manage-data hidden>Manage Data</a></div>
         <div class="mobile-nav-section"><button type="button" class="mobile-nav-heading">Publications</button><a href="#/publications-dashboard" data-route="publications-dashboard">Summary Dashboard</a><a href="#/publications" data-route="publications">Scopus-Indexed Publications</a><a href="#/publication-rankings" data-route="publication-rankings">Department Rankings</a><a href="#/faculty-rankings" data-route="faculty-rankings">Faculty Rankings</a><a href="#/publications-unpublished" data-route="publications-unpublished" hidden>Unpublished Publications</a><a href="#/publications-manage" data-route="publications-manage" data-manage-data hidden>Manage Data</a></div>
         <a href="#/annual-report" data-route="annual-report">Annual Reports</a>
-        <div class="mobile-nav-section" id="accountSection"><button type="button" class="mobile-nav-heading">Account</button><a href="#/account" data-route="account">My account</a><a href="#/users" data-route="users" hidden>Manage Users</a><a href="#/change-history" data-route="change-history" hidden>Change History</a></div>
+        <div class="mobile-nav-section" id="accountSection"><button type="button" class="mobile-nav-heading">Account</button><a href="#/account" data-route="account">My Account</a><a href="#/users" data-route="users" hidden>Manage Users</a><a href="#/change-history" data-route="change-history" hidden>Change History</a></div>
       </nav>
     </div>
     <a class="brand-logo-link" href="./index.html#/home" aria-label="Go to home page"><img class="logo" src="img/ome-logo.png" alt="OME – Office of Monitoring and Evaluation"></a>
@@ -116,7 +117,7 @@
       </section>
 
       <section class="hp-wrap" aria-labelledby="hp-posts-title">
-        <div class="hp-head"><div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="1.8"/><path d="M21 16l-5-4-8 7"/></svg><h2 id="hp-posts-title">Our posts</h2></div><button class="hp-edit-small" type="button" id="hp-edit-posts">Edit posts</button></div>
+        <div class="hp-head"><div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="1.8"/><path d="M21 16l-5-4-8 7"/></svg><h2 id="hp-posts-title">Our Posts</h2></div><button class="hp-edit-small" type="button" id="hp-edit-posts">Edit posts</button></div>
         <div class="hp-posts" id="hp-posts"></div>
       </section>
 
@@ -124,7 +125,7 @@
         <div class="hp-cta">
           <div class="hp-cta-copy">
             <span class="hp-eyebrow">OFFICE OF MONITORING AND EVALUATION</span>
-            <h2 id="hp-cta-title">Ready to see the numbers?</h2>
+            <h2 id="hp-cta-title">Ready to See the Numbers?</h2>
             <p data-hp-guest>Sign in with your OME account to open the dashboards and surveys.</p>
             <p data-hp-member hidden>Open any dashboard from the menu above or from Explore OME.</p>
             <div class="hp-cta-actions">
@@ -139,7 +140,7 @@
       <footer class="hp-footer">
         <div class="hp-footer-main">
           <div class="hp-footer-brand"><img src="img/ome-logo.png" alt="OME – Office of Monitoring and Evaluation"><p>Office of Monitoring and Evaluation. Surveys, licensure and financial performance for Mindanao State University – General Santos.</p></div>
-          <nav class="hp-footer-col" aria-labelledby="hp-foot-explore"><h3 id="hp-foot-explore">Explore</h3><a href="#/dashboard">Surveys</a><a href="#/ter" data-home-admin>Teaching Efficiency Rating</a><a href="#/licensure">Licensure</a><a href="#/kpi">University KPIs</a></nav>
+          <nav class="hp-footer-col" aria-labelledby="hp-foot-explore"><h3 id="hp-foot-explore">Explore</h3><a href="#/dashboard">Surveys</a><a href="#/ter" data-hp-member hidden>Teaching Efficiency Rating</a><a href="#/licensure">Licensure</a><a href="#/kpi">University KPIs</a></nav>
           <nav class="hp-footer-col" aria-labelledby="hp-foot-more"><h3 id="hp-foot-more">More</h3><a href="#/finance">Financial Performance</a><a href="#/infrastructure">Infrastructure Projects</a><a href="#/publications-dashboard">Publications</a><a href="#/annual-report">Annual Reports</a></nav>
           <div class="hp-footer-col"><h3>Contact</h3><a href="#/login" data-hp-guest>Sign in</a><a href="mailto:ome@msugensan.edu.ph">ome@msugensan.edu.ph</a><span>0968 894 6268</span><span>2nd Floor, Y Building<br>MSU – General Santos, Fatima<br>General Santos City</span></div>
         </div>
@@ -157,7 +158,7 @@
   </footer>
 
   <script src="js/finance-figures.js?v=1"></script>
-  <script src="js/home.js?v=20261122-optimization-v1"></script>
+  <script src="js/home.js?v=20261124-title-case"></script>
   <script>
     if (window.Chart && window.matchMedia) {
       const chartMotionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -169,8 +170,9 @@
   <script src="js/table-scroll.js?v=20261107-wide-tables-v4"></script>
   <script src="js/chart-motion.js?v=20261110-chart-motion-v1"></script>
   <script src="js/confirm-dialog.js?v=20261115-confirm-v1"></script>
-  <script src="js/workspace-ui.js?v=1"></script>
-  <script src="js/section-loader.js?v=3"></script>
+  <script src="js/workspace-ui.js?v=2"></script>
+  <script src="js/numeric-alignment.js?v=20261124-centered-affiliations"></script>
+  <script src="js/section-loader.js?v=22"></script>
   <script>
     const mobileMenu = document.getElementById('mobileMenu');
     const mobileNavToggle = document.getElementById('mobileNavToggle');
@@ -380,6 +382,10 @@
     new MutationObserver(enhanceTableScrollers).observe(view, { childList: true, subtree: true });
     const homeTemplate = document.getElementById('homeTemplate');
     const authTemplate = document.getElementById('authTemplate');
+    const viewerDestinations = new Map([
+      ['admin', 'dashboard'], ['ter-manage', 'ter-faculty'], ['licensure-manage', 'licensure'],
+      ['kpi-manage', 'kpi'], ['infrastructure-manage', 'infrastructure'], ['publications-manage', 'publications']
+    ]);
     let routeGeneration = 0;
     let loadError = false;
     let currentUser = null;
@@ -393,7 +399,7 @@
       const passcodeField = view.querySelector('#authPasscodeField');
       const password = view.querySelector('#authPassword');
       if (setupRequired) {
-        title.textContent = 'Create the first OME admin';
+        title.textContent = 'Create the First OME Admin';
         description.textContent = 'Use the existing admin passcode once to create an individual OME staff account.';
         nameField.hidden = false; passcodeField.hidden = false;
         view.querySelector('#authName').required = true;
@@ -442,8 +448,6 @@
     // The homepage is public: visitors see it with a Sign in button, and every dashboard link asks them to sign in.
     function renderHome(root = view) {
       root.replaceChildren(homeTemplate.content.cloneNode(true));
-      const isAdmin = currentUser?.role === 'admin';
-      root.querySelectorAll('[data-home-admin]').forEach(item => { item.hidden = !isAdmin; });
       root.querySelectorAll('[data-hp-guest]').forEach(item => { item.hidden = Boolean(currentUser); });
       root.querySelectorAll('[data-hp-member]').forEach(item => { item.hidden = !currentUser; });
       const explore = root.querySelector('#hp-explore');
@@ -451,7 +455,7 @@
         explore.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
         explore.focus({ preventScroll: true });
       }));
-      if (window.OMEHome) window.OMEHome.mount(root, { isAdmin, signedIn: Boolean(currentUser) });
+      if (window.OMEHome) window.OMEHome.mount(root, { signedIn: Boolean(currentUser) });
     }
     async function route() {
       const generation = ++routeGeneration;
@@ -459,13 +463,15 @@
       const section = OMESections.sectionFor(requested);
       const name = section || requested === 'login' ? requested : 'home';
       document.body.classList.toggle('is-home', authChecked && !loadError && name === 'home');
-      if (loadError) { view.innerHTML = '<div class="auth-wrap"><div class="auth-card"><h1>Site unavailable</h1><p role="alert">The sign-in service could not be reached.</p><button class="btn primary" type="button">Try again</button></div></div>'; view.querySelector('button').onclick = () => location.reload(); return; }
+      if (loadError) { view.innerHTML = '<div class="auth-wrap"><div class="auth-card"><h1>Site Unavailable</h1><p role="alert">The sign-in service could not be reached.</p><button class="btn primary" type="button">Try again</button></div></div>'; view.querySelector('button').onclick = () => location.reload(); return; }
       if (!authChecked) { view.innerHTML = '<div class="auth-wrap" role="status">Checking your session…</div>'; return; }
       mobileNavToggle.hidden = !currentUser;
       document.getElementById('topbarSignIn').hidden = Boolean(currentUser) || name !== 'home';
       if (!currentUser) { sectionNav.hidden = true; if (name === 'home') renderHome(); else { window.OMEHome?.unmount(); renderAuth(); } window.scrollTo(0, 0); return; }
-      if (currentUser.role === 'viewer' && name === 'evaluate') { location.hash = '#/dashboard'; return; }
-      if (currentUser.role !== 'admin' && ['admin', 'infrastructure-manage', 'licensure-manage', 'kpi-manage', 'publications-manage', 'publications-unpublished', 'users', 'directory-settings', 'change-history', 'ter', 'ter-performance', 'ter-faculty', 'ter-manage'].includes(name)) { location.hash = '#/home'; return; }
+      if (currentUser.role === 'viewer' && viewerDestinations.has(name)) {
+        location.replace('#/' + viewerDestinations.get(name));
+        return;
+      }
       document.querySelectorAll('a[data-route]').forEach(a => {
         const active = a.dataset.route === name;
         a.classList.toggle('active', active);
@@ -490,7 +496,7 @@
       } catch (error) {
         if (generation !== routeGeneration) return;
         console.error(error);
-        view.innerHTML = '<div class="card ome-route-status"><h2>Page unavailable</h2><p role="alert">This section could not load.</p><button class="btn primary" type="button">Try again</button> <a href="#/home">Return home</a></div>';
+        view.innerHTML = '<div class="card ome-route-status"><h2>Page Unavailable</h2><p role="alert">This section could not load.</p><button class="btn primary" type="button">Try again</button> <a href="#/home">Return home</a></div>';
         view.querySelector('button').addEventListener('click', route);
       }
     }
@@ -506,9 +512,9 @@
         const auth = await authResponse.json();
         if (!authResponse.ok) throw new Error(auth.error || 'Account system is unavailable');
         currentUser = auth.user; setupRequired = auth.setupRequired; authChecked = true;
-        document.querySelectorAll('[data-manage-data], [data-route="publications-unpublished"], [data-route="users"], [data-route="change-history"]').forEach(link => { link.hidden = currentUser?.role !== 'admin'; });
-        document.querySelectorAll('[data-route="evaluate"]').forEach(link => { link.hidden = currentUser?.role === 'viewer'; });
-        document.getElementById('mobileTerSection').hidden = currentUser?.role !== 'admin';
+        document.querySelectorAll('[data-manage-data]').forEach(link => { link.hidden = !currentUser || currentUser.role === 'viewer'; });
+        document.querySelectorAll('[data-route="publications-unpublished"], [data-route="users"], [data-route="change-history"]').forEach(link => { link.hidden = !currentUser; });
+        document.getElementById('mobileTerSection').hidden = !currentUser;
         route();
       } catch (error) {
         loadError = true;

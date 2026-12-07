@@ -17,7 +17,7 @@ try {
     $db = new PDO(sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $config['db_host'], $config['db_port'], $config['db_name']),
         $config['db_user'], $config['db_password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]);
     $user = ome_current_user($db);
-    if (($user['role'] ?? '') !== 'admin') history_send(403, ['error' => 'Administrator access is required.']);
+    if (!$user) history_send(401, ['error' => 'Please sign in.']);
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') history_send(405, ['error' => 'Only viewing is available here.']);
     $module = $_GET['module'] ?? '';
     $before = $_GET['before'] ?? '';
@@ -28,7 +28,8 @@ try {
     if ($module !== '') { $conditions[] = 'module = ?'; $values[] = $module; }
     if ($before !== '') { $conditions[] = 'id < ?'; $values[] = $before; }
     $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
-    $query = $db->prepare("SELECT CAST(id AS CHAR) AS id, module, action_name, record_ref, actor_name, created_at FROM ome_change_history$where ORDER BY ome_change_history.id DESC LIMIT 51");
+    $identity = $user['role'] === 'admin' ? ', record_ref, actor_name' : '';
+    $query = $db->prepare("SELECT CAST(id AS CHAR) AS id, module, action_name, created_at$identity FROM ome_change_history$where ORDER BY ome_change_history.id DESC LIMIT 51");
     $query->execute($values);
     $rows = $query->fetchAll();
     history_send(200, ['entries' => array_slice($rows, 0, 50), 'next' => count($rows) > 50 ? $rows[49]['id'] : '']);
