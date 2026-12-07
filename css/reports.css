@@ -1,0 +1,58 @@
+.report-doc.survey-paper {
+  max-width: 210mm;
+  padding: 7mm 17mm;
+  color: #111;
+  font: 12pt/1.35 "Times New Roman", Times, serif;
+  overflow-wrap: anywhere;
+}
+.survey-paper .survey-letterhead, .survey-paper .survey-letterfoot {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.survey-paper .survey-letterhead { margin-bottom: 6mm; }
+.survey-paper .survey-letterfoot { margin-top: 8mm; }
+.survey-paper :is(h2, h3, h4) {
+  font-family: inherit;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  break-after: avoid;
+}
+.survey-paper h2 { font-size: 14pt; line-height: 1.2; text-align: center; }
+.survey-paper h3 { font-size: 14pt; margin: 16pt 0 6pt; }
+.survey-paper h4 { font-size: 12pt; margin: 12pt 0 5pt; }
+.survey-paper p { margin: 0 0 8pt; text-align: justify; }
+.survey-paper .survey-subtitle { text-align: center; margin: 4pt 0 14pt; }
+.survey-paper table { width: 100%; border-collapse: collapse; margin: 0 0 9pt; font: 11pt/1.2 "Times New Roman", Times, serif; }
+.survey-paper :is(td, th) { border: 1px solid #666; padding: 4pt; vertical-align: middle; color: inherit; font-family: inherit; }
+.survey-paper th { color: #111; background: #f2f2f2; text-transform: none; letter-spacing: normal; }
+.survey-paper .table-wrap table { font-size: 10pt; }
+.survey-paper .table-wrap :is(th, td) { padding: 3pt; }
+.survey-paper .table-wrap .num { overflow-wrap: normal; }
+.survey-paper .survey-notes { white-space: pre-line; }
+.survey-paper ul { padding-inline-start: 1.4em; }
+.survey-paper p:has(+ ul) { break-after: avoid; }
+.survey-paper li { margin-bottom: 4pt; }
+.survey-signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm 7mm; margin: 14mm 0 4mm; break-inside: avoid; font: 12pt/1.35 Cambria, "Times New Roman", serif; }
+.survey-signatures em, .survey-signatures b { display: block; }
+.survey-signatures em { margin-bottom: 10mm; font-weight: bold; }
+@media screen and (max-width: 700px) {
+  .report-doc.survey-paper { padding: 16px; }
+  .survey-signatures { grid-template-columns: 1fr; }
+}
+@page survey-report {
+  size: A4 portrait;
+  margin: 42mm 17mm 32mm;
+  @top-center { content: url("../img/css-report-header.svg"); vertical-align: middle; line-height: 0; }
+  @bottom-center { content: url("../img/css-report-footer.svg"); vertical-align: middle; line-height: 0; }
+}
+@media print {
+  body:has(.survey-paper) { page: survey-report; }
+  #doc:has(.survey-paper) { margin: 0 !important; }
+  .report-doc.survey-paper { width: 100%; max-width: none; padding: 0; margin: 0; }
+  .survey-paper .survey-letterhead, .survey-paper .survey-letterfoot { display: none; }
+  .survey-paper .table-wrap { overflow: visible; }
+  .survey-paper .table-wrap > table { min-width: 0; }
+  .survey-paper thead { display: table-header-group; }
+}

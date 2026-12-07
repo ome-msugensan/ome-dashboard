@@ -5,10 +5,10 @@ The website uses the existing OME login and database for library metadata. The G
 ## Apply the manager update
 
 1. In the existing Apps Script project, update the `Manager` HTML file from `Manager.html`. Keep the existing `Code.gs`, `Catalog.html`, folder ID, and other project settings unless intentionally changing them.
-2. Deploy the revised project as a new version of the **existing** web app deployment. Configure it to execute as the user accessing the web app. Verify the deployment's access setting is appropriate for intended readers under the organization's Google Workspace policy.
-3. A person reading reports needs permission to run the deployment, access the Drive folder/catalog, and view the files. An OME administrator uploading or moving a PDF to trash also needs edit access to the Drive folder. Google and OME access are separate.
-4. Test with an authorized reader and administrator, and also with an account that lacks Drive permission. Verify that the library can connect, the upload progress and result are shown, and Drive previews/open/download honor the actual sharing settings. A browser may block embedded sign-in; use the provided sign-in link and retry.
+2. Deploy the revised project as a new version of the **existing** web app deployment. Configure it to execute as the user accessing the web app. Verify that the intended administrators can open it under the organization's Google Workspace policy.
+3. The reader lists reports saved in OME. Share those PDFs as **Anyone with the link → Viewer** so readers can open them without Google sign-in. Uploading a PDF or moving it to trash requires a Google account with folder edit access.
+4. Test the reader with an OME viewer account in a browser signed out of Google. Test uploads separately with an OME administrator and a Google account with folder edit access.
 
-The 50 MB upload limit is separate from Google Drive preview limitations. A PDF can be uploaded successfully but still be too large for the Google preview. Opening or downloading may require sign-in, and Google Drive may show an intermediate page for a download.
+The 50 MB upload limit is separate from Google Drive preview limitations. Use **Open in Google Drive** if a preview is unavailable. Google Drive may show an intermediate page when downloading a large PDF.
 
-When a connection fails, the website displays any saved OME entries as a fallback; those entries may not represent the latest folder contents. Retrying reloads the live catalog. Metadata editing changes only the saved title and year; it does not rename, replace, or trash the Drive file. Moving a file to trash in the manager affects all Drive users and is distinct from removing a saved library entry.
+Uploads made through OME add the report to the saved library. Editing the title or year updates the OME entry. The Drive manager’s **Move to trash** action removes the file from Drive and removes its saved entry from OME.

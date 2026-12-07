@@ -4,7 +4,6 @@
   const O = window.OME, esc = O.esc;
   const DEFAULT_DRIVE_MANAGER = 'https://script.google.com/a/macros/msugensan.edu.ph/s/AKfycbwMJMM3lbQmIGi49M7vchZetDvGHlfrA_6QlchUG543k6WOff3ZNeM9XsruGVmWP0FV/exec';
   let active = 0;
-  let cleanupCatalog = () => {};
   async function request(action, payload) {
     const response = await fetch('annual_reports_api.php?action=' + action, {method:payload ? 'POST' : 'GET', credentials:'same-origin', cache:'no-store', headers:payload ? {'Content-Type':'application/json'} : {}, body:payload ? JSON.stringify(payload) : undefined});
     let json;try { json=await response.json(); } catch (_) { throw new Error(payload?'The server did not confirm the change. Check the library before retrying.':'The server returned an unexpected response. Please retry.'); }
@@ -27,7 +26,7 @@
       return url.protocol === 'https:' && url.hostname === 'script.google.com' && /^(?:\/macros|\/a\/macros\/msugensan\.edu\.ph)\/s\/[A-Za-z0-9_-]+\/exec$/.test(url.pathname) ? url : null;
     } catch (_) { return null; }
   }
-  function driveManager(root, data, refresh, acceptCatalog) {
+  function driveManager(root, data, refresh) {
     const url = managerUrl(data.driveManagerUrl || DEFAULT_DRIVE_MANAGER);
     if (!url) {
       root.querySelector('.ar-feedback').textContent = 'The Drive manager is not configured yet. Deploy the Apps Script and add its web app URL to the site configuration.';
@@ -43,7 +42,6 @@
       const trusted = event.origin === 'https://script.google.com' || /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/i.test(event.origin);
       const msg = event.data;
       if (!trusted || !msg || msg.channel !== 'ome-annual-drive' || msg.token !== nonce) return;
-      if (msg.type === 'catalog') { acceptCatalog(msg.items); return; }
       if (!/^[A-Za-z0-9_-]{10,200}$/.test(msg.fileId || '')) return;
       try {
         if (msg.type === 'uploaded') {
@@ -89,7 +87,6 @@
     dialog.showModal();
   }
   async function annualReport(root) {
-    cleanupCatalog();
     const token = ++active;
     root.innerHTML = '<div class="card" role="status">Loading annual reports…</div>';
     let data;
@@ -99,36 +96,24 @@
     root.innerHTML = `<div class="section-head ar-hero"><div><span class="ar-eyebrow">Office of Monitoring and Evaluation · Library</span><h2>Annual Reports</h2><p>Explore the University's annual reports and read them here.</p></div>${data.canEdit ? '<div class="ar-hero-actions"><button type="button" class="btn" id="ar-manager">+ Upload PDF</button></div>' : ''}</div><p class="ar-catalog-status" role="status" aria-live="polite"></p><p class="ar-feedback" role="status" aria-live="polite"></p><p class="ar-year-warning" role="status" hidden></p><form class="ar-year-jump" hidden><label>Jump to report year <select name="year"></select></label><button type="submit">Go</button></form><div id="ar-collection"><section class="ar-feature" aria-label="Latest annual report" hidden></section><section class="ar-shelf" aria-label="Annual report collection"><h3 class="ar-previous-heading" hidden>Previous Reports</h3><div class="ar-grid"></div></section></div>`;
     const grid = root.querySelector('.ar-grid');
     const collection = root.querySelector('#ar-collection'), feature = root.querySelector('.ar-feature'), previousHeading = root.querySelector('.ar-previous-heading');
-    const status = root.querySelector('.ar-catalog-status');
-    let driveFiles = null, visibleRows = [], catalogFrame, timeout, catalogState = 'loading', reconnectCatalog=()=>{};
+    let visibleRows = [];
     function reportYear(item) {
       const explicit = Number(item.report_year);
       if (Number.isInteger(explicit) && explicit >= 1900 && explicit <= 2100) return explicit;
-      for (const text of [item.source_name, item.title]) {
-        const years = [...new Set(String(text || '').match(/\b(?:19|20)\d{2}\b/g) || [])];
-        if (years.length === 1) return Number(years[0]);
-      }
-      return 0;
+      const years = [...new Set(String(item.title || '').match(/\b(?:19|20)\d{2}\b/g) || [])];
+      return years.length === 1 ? Number(years[0]) : 0;
     }
     function catalogRows() {
-      const rows = driveFiles === null ? data.rows.filter(row => row.file_type === 'pdf') : driveFiles.map(file => {
-        const saved = data.rows.find(row => row.file_type === 'pdf' && row.drive_file_id === file.id);
-        if (saved) return {...saved, source_name:file.name};
-        const title = file.name.replace(/\.pdf$/i, '').trim();
-        const years = [...new Set(title.match(/\b(?:19|20)\d{2}\b/g) || [])];
-        return {id:0, title, report_year:years.length === 1 ? years[0] : null, file_type:'pdf', drive_file_id:file.id};
-      });
-      return rows.sort((a, b) => reportYear(b) - reportYear(a) || a.title.localeCompare(b.title) || a.drive_file_id.localeCompare(b.drive_file_id));
+      const seen = new Set();
+      const rows = data.rows.filter(row => row.file_type === 'pdf' && /^[A-Za-z0-9_-]{10,200}$/.test(row.drive_file_id))
+        .filter(row => !seen.has(row.drive_file_id) && seen.add(row.drive_file_id));
+      // Prefer the published 2025 PDF when two saved entries describe that same report.
+      const is2025Report = row => reportYear(row) === 2025 && row.title.trim().replace(/\s+/g, ' ').toLowerCase() === '2025 annual report';
+      const published = rows.find(row => row.drive_file_id === '1FnAfF-_K-uxID3B8etQPZTZOYochn5s0' && is2025Report(row));
+      return rows.filter(row => !published || !is2025Report(row) || row === published)
+        .sort((a, b) => reportYear(b) - reportYear(a) || a.title.localeCompare(b.title) || a.drive_file_id.localeCompare(b.drive_file_id));
     }
     function show() {
-      grid.setAttribute('aria-busy', catalogState === 'loading' ? 'true' : 'false');
-      if (catalogState === 'loading') {
-        root.querySelector('.ar-year-warning').hidden=true;root.querySelector('.ar-year-jump').hidden=true;
-        visibleRows = [];
-        feature.hidden = true; feature.innerHTML = ''; previousHeading.hidden = true; root.querySelector('.ar-shelf').hidden = false;
-        grid.innerHTML = `<span class="sr-only" role="status">Loading annual reports from Google Drive…</span>${Array.from({length:5}, () => '<div class="ar-book-skeleton" aria-hidden="true"><div class="ar-skeleton-cover"></div><div class="ar-skeleton-line"></div><div class="ar-skeleton-line short"></div></div>').join('')}`;
-        return;
-      }
       const rows = visibleRows = catalogRows();
       const latestYear=rows.length?reportYear(rows[0]):0,latestCount=latestYear?rows.filter(item=>reportYear(item)===latestYear).length:0;
       const latest = latestYear && latestCount===1 ? rows[0] : null;
@@ -138,68 +123,35 @@
       warning.textContent=[missingYear?`${missingYear} report${missingYear===1?' has':'s have'} an unknown or ambiguous year. Edit details to set a year.`:'',latestCount>1?`${latestCount} reports share the latest year (${latestYear}); none is featured. Review their years if needed.`:''].filter(Boolean).join(' ');
       const jump=root.querySelector('.ar-year-jump'),yearValues=[...new Set(rows.map(reportYear).filter(Boolean))];jump.hidden=rows.length<8||yearValues.length<2;jump.elements.year.innerHTML=yearValues.map(y=>`<option value="${y}">${y}</option>`).join('');
       const cover = item => `<span class="ar-cover" data-cover="${esc(item.drive_file_id)}"><span class="ar-cover-fallback"><span>ANNUAL REPORT</span><strong>${esc(reportYear(item) || '')}</strong><span>${esc(item.title)}</span></span></span>`;
-      const actions = item => data.canEdit ? `<div class="ar-book-actions"><button type="button" data-edit="${esc(item.drive_file_id)}">Edit details</button>${driveFiles === null && item.id ? `<button type="button" data-delete="${esc(item.drive_file_id)}">Remove entry</button>` : ''}</div>` : '';
+      const actions = item => data.canEdit ? `<div class="ar-book-actions"><button type="button" data-edit="${esc(item.drive_file_id)}">Edit details</button></div>` : '';
       feature.hidden = !latest;
       feature.dataset.reportYear=latest?String(latestYear):'';
       feature.innerHTML = latest ? `<button type="button" class="ar-feature-cover" data-open="${esc(latest.drive_file_id)}" aria-label="Read ${esc(latest.title)}">${cover(latest)}</button><div class="ar-feature-content"><span class="ar-feature-label">${missingYear?'Latest known dated report':'Latest report'}</span><h3>${esc(latest.title)}</h3><p>Report year · ${esc(reportYear(latest))}</p><button type="button" class="ar-feature-open" data-open="${esc(latest.drive_file_id)}">Open report <span aria-hidden="true">→</span></button>${actions(latest)}</div>` : '';
       previousHeading.hidden = !latest || !rest.length;
       root.querySelector('.ar-shelf').hidden = !!latest && !rest.length;
-      grid.innerHTML = rest.length ? rest.map(item => `<article class="ar-book" data-report-year="${reportYear(item)||''}"><button type="button" class="ar-open" data-open="${esc(item.drive_file_id)}" aria-label="Read ${esc(item.title)}">${cover(item)}<span class="ar-book-info"><span class="ar-book-title">${esc(item.title)}</span><span class="ar-book-meta">${esc(reportYear(item) || 'Year not specified')}</span><span class="ar-read-label" aria-hidden="true">Read report <span>↗</span></span></span></button>${actions(item)}</article>`).join('') : latest ? '' : `<div class="card ar-empty">${catalogState === 'failed' ? 'No saved reports available.' : 'No reports available yet.'}</div>`;
-      if (data.driveApiKey && window.OMEAnnualReader) rows.forEach(item => OMEAnnualReader.cover(driveFile(item.drive_file_id, data.driveApiKey), item.file_type, collection.querySelector(`[data-cover="${item.drive_file_id}"]`)));
-      else rows.forEach(item => {
-        const target = collection.querySelector(`[data-cover="${item.drive_file_id}"]`), img = document.createElement('img');
-        img.alt = ''; img.onload = () => { if (target.isConnected) target.replaceChildren(img); };
-        img.src = `https://drive.google.com/thumbnail?id=${encodeURIComponent(item.drive_file_id)}&sz=w400`;
+      grid.innerHTML = rest.length ? rest.map(item => `<article class="ar-book" data-report-year="${reportYear(item)||''}"><button type="button" class="ar-open" data-open="${esc(item.drive_file_id)}" aria-label="Read ${esc(item.title)}">${cover(item)}<span class="ar-book-info"><span class="ar-book-title">${esc(item.title)}</span><span class="ar-book-meta">${esc(reportYear(item) || 'Year not specified')}</span><span class="ar-read-label" aria-hidden="true">Read report <span>↗</span></span></span></button>${actions(item)}</article>`).join('') : latest ? '' : `<div class="card ar-empty">No reports available yet.</div>`;
+      rows.forEach(async item => {
+        const target = collection.querySelector(`[data-cover="${item.drive_file_id}"]`);
+        if (data.driveApiKey && await OMEAnnualReader.cover(driveFile(item.drive_file_id, data.driveApiKey), item.file_type, target)) return;
+        if (!target.isConnected) return;
+        const img = document.createElement('img');
+        img.alt = '';
+        img.onload = () => { if (target.isConnected) target.replaceChildren(img); };
+        img.src = 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(item.drive_file_id) + '&sz=w400';
       });
     }
-    const reload = async (notice = 'Report saved.') => { const next = await request('data');if(!Array.isArray(next.rows))throw new Error('The server returned an incomplete library response.');Object.assign(data, next); if (root.isConnected) { if(catalogFrame)reconnectCatalog();else show(); root.querySelector('.ar-feedback').textContent = notice; } };
+    const reload = async (notice = 'Report saved.') => { const next = await request('data');if(!Array.isArray(next.rows))throw new Error('The server returned an incomplete library response.');Object.assign(data, next); if (token === active && root.contains(collection)) { show(); root.querySelector('.ar-feedback').textContent = notice; } };
     root.querySelector('.ar-year-jump').onsubmit=event=>{event.preventDefault();const year=event.currentTarget.elements.year.value,target=collection.querySelector(`[data-report-year="${year}"]`);if(target){target.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});target.querySelector('[data-open]')?.focus({preventScroll:true});}};
-    root.querySelector('#ar-manager')?.addEventListener('click', () => driveManager(root, data, reload, acceptCatalog));
+    root.querySelector('#ar-manager')?.addEventListener('click', () => driveManager(root, data, reload));
     collection.onclick = async event => {
       const button = event.target.closest('button'); if (!button) return;
       const item = visibleRows.find(row => row.drive_file_id === (button.dataset.open || button.dataset.edit || button.dataset.delete)); if (!item) return;
       if (button.dataset.open) {
         if (!data.driveApiKey && item.file_type === 'pdf') return openDrivePreview(item);
-        OMEAnnualReader.open({url:driveFile(item.drive_file_id, data.driveApiKey),type:item.file_type,title:item.title,openUrl:`https://drive.google.com/file/d/${encodeURIComponent(item.drive_file_id)}/view`,downloadUrl:`https://drive.google.com/uc?export=download&id=${encodeURIComponent(item.drive_file_id)}`});
+        OMEAnnualReader.open({url:driveFile(item.drive_file_id, data.driveApiKey),type:item.file_type,title:item.title,openUrl:`https://drive.google.com/file/d/${encodeURIComponent(item.drive_file_id)}/view`,downloadUrl:`https://drive.google.com/uc?export=download&id=${encodeURIComponent(item.drive_file_id)}`,onUnavailable:() => { if (root.contains(collection)) openDrivePreview(item); }});
       } else if (button.dataset.edit) editDialog(item, reload);
-      else if (button.dataset.delete && await omeConfirm({title:'Remove report from library?',message:`Remove “${item.title}” from the library? The Google Drive file will not be deleted.`,action:'Remove report',destructive:true})) {
-        try { await request('delete', {id:Number(item.id)}); data = await request('data'); show(); root.querySelector('.ar-feedback').textContent = 'Report removed from the library.'; }
-        catch (error) { root.querySelector('.ar-feedback').textContent = error.message; }
-      }
     };
     show();
-    const catalogUrl = managerUrl(data.driveManagerUrl || DEFAULT_DRIVE_MANAGER);
-    if (!catalogUrl) { catalogState = 'failed'; status.textContent = 'Google Drive is not configured. Saved entries may not reflect the current folder.'; show(); return; }
-    const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map(n => n.toString(16).padStart(2, '0')).join('');
-    catalogUrl.searchParams.set('mode', 'catalog'); catalogUrl.searchParams.set('origin', location.origin); catalogUrl.searchParams.set('token', nonce);
-    catalogFrame = document.createElement('iframe'); catalogFrame.hidden = true; catalogFrame.title = 'Google Drive connection'; catalogFrame.src = catalogUrl.href; root.append(catalogFrame);
-    function failed(message) {
-      driveFiles = null; catalogState = 'failed'; show();
-      status.replaceChildren(document.createTextNode(message + ' Saved entries may not reflect the current folder. '));
-      const link = document.createElement('a'); link.href = catalogUrl.href; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Sign in to Google'; status.append(link);
-      status.append(document.createTextNode(', then '));
-      const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'ar-catalog-retry'; retry.textContent = 'Retry'; retry.onclick = () => reconnectCatalog(); status.append(retry, document.createTextNode('.'));
-    }
-    function acceptCatalog(items) {
-      if (!Array.isArray(items) || items.length > 10000) return;
-      const seen = new Set();
-      driveFiles = items.filter(file => file && /^[A-Za-z0-9_-]{10,200}$/.test(file.id || '') && typeof file.name === 'string' && file.name.length <= 255 && /\.pdf$/i.test(file.name) && !seen.has(file.id) && seen.add(file.id));
-      catalogState = 'ready'; clearTimeout(timeout); status.textContent = ''; show();
-    }
-    function receive(event) {
-      const trusted = event.origin === 'https://script.google.com' || /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/i.test(event.origin);
-      const msg = event.data;
-      if (!trusted || !msg || msg.channel !== 'ome-annual-catalog' || msg.token !== nonce) return;
-      if (msg.type === 'error') { clearTimeout(timeout); failed('Could not access the Drive folder. Check your Google sign-in and folder access.'); return; }
-      if (msg.type !== 'catalog' || !Array.isArray(msg.items) || msg.items.length > 10000) return;
-      acceptCatalog(msg.items);
-    }
-    window.addEventListener('message', receive);
-    const onRoute = () => { if (location.hash.split('?')[0] !== '#/annual-report') cleanupCatalog(); };
-    window.addEventListener('hashchange', onRoute);
-    reconnectCatalog=()=>{catalogState='loading';show();status.textContent='Connecting to Google Drive…';catalogFrame.src=catalogUrl.href;clearTimeout(timeout);timeout=setTimeout(()=>failed('Could not connect to the Drive folder.'),15000);};
-    status.textContent='Connecting to Google Drive…';timeout = setTimeout(() => failed('Could not connect to the Drive folder.'), 15000);
-    cleanupCatalog = () => { clearTimeout(timeout); window.removeEventListener('message', receive); window.removeEventListener('hashchange', onRoute); catalogFrame?.remove(); cleanupCatalog = () => {}; };
   }
   O.views['annual-report'] = annualReport;
 })();

@@ -20,14 +20,14 @@
     }
   }
   async function bytes(url) {
-    const response = await fetch(url, { credentials: 'same-origin' });
+    const response = await fetch(url, { credentials: 'omit' });
     if (!response.ok) throw new Error('The document could not be loaded.');
     return response.arrayBuffer();
   }
   async function cover(url, type, target) {
     try {
       await libraries(type);
-      if (!target.isConnected) return;
+      if (!target.isConnected) return false;
       if (type === 'pdf') {
         const document = await pdfjsLib.getDocument({data: await bytes(url)}).promise;
         try {
@@ -50,9 +50,10 @@
           }
         } finally { book.destroy(); }
       }
-    } catch (_) { /* The labelled fallback remains available. */ }
+      return !target.querySelector('.ar-cover-fallback');
+    } catch (_) { return false; }
   }
-  async function open({url, type, title, openUrl, downloadUrl}) {
+  async function open({url, type, title, openUrl, downloadUrl, onUnavailable}) {
     const dialog = document.createElement('dialog'); dialog.className = 'ar-reader'; dialog.setAttribute('aria-label', 'Reader: ' + title);
     dialog.innerHTML = '<div class="ar-reader-layout"><header class="ar-reader-head"><strong></strong><button type="button" class="ar-reader-close" aria-label="Close reader">×</button></header><div class="ar-reader-stage"><p class="ar-reader-status" role="status">Opening document…</p><canvas class="ar-reader-pdf" hidden></canvas><div class="ar-reader-epub" hidden></div></div><footer class="ar-reader-tools"><button type="button" data-action="previous" aria-label="Previous page">‹</button><span class="ar-reader-page" aria-live="polite"></span><button type="button" data-action="next" aria-label="Next page">›</button><button type="button" data-action="smaller" aria-label="Zoom out">−</button><button type="button" data-action="larger" aria-label="Zoom in">+</button><a class="ar-reader-download" target="_blank" rel="noopener noreferrer">Open in Google Drive</a><a class="ar-reader-file-download" target="_blank" rel="noopener noreferrer">Download PDF</a></footer></div>';
     dialog.querySelector('strong').textContent = title; dialog.querySelector('.ar-reader-download').href = openUrl||url;dialog.querySelector('.ar-reader-file-download').href=downloadUrl||openUrl||url;
@@ -91,7 +92,13 @@
       });
       const resize = () => { if (dialog.open && documentFile) renderPdf().catch(showError); };
       window.addEventListener('resize', resize); dialog.addEventListener('close', () => window.removeEventListener('resize', resize), {once:true});
-    } catch (error) { showError(error); }
+    } catch (error) {
+      if (!dialog.open) return;
+      if (onUnavailable) {
+        dialog.addEventListener('close', onUnavailable, { once: true });
+        dialog.close();
+      } else showError(error);
+    }
     function showError(error) { if (!dialog.open) return; status.hidden = false; status.textContent = (error.message || 'The document could not be opened.')+' Use the links below to open it in Google Drive or download it.'; }
   }
   window.OMEAnnualReader = { open, cover };

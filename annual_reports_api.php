@@ -14,7 +14,7 @@ try {
     $action = $_GET['action'] ?? '';
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && $action === 'data') {
         $rows = $db->query('SELECT id, title, report_year, file_type, drive_file_id FROM annual_reports ORDER BY report_year DESC, id DESC')->fetchAll();
-        ar_send(200, ['rows' => $rows, 'canEdit' => $user['role'] === 'admin', 'driveApiKey' => (string) ($config['google_drive_browser_api_key'] ?? ''), 'driveManagerUrl' => (string) ($config['annual_reports_drive_manager_url'] ?? '')]);
+        ar_send(200, ['rows' => $rows, 'canEdit' => $user['role'] === 'admin', 'driveApiKey' => (string) ($config['google_drive_browser_api_key'] ?? ''), 'driveManagerUrl' => $user['role'] === 'admin' ? (string) ($config['annual_reports_drive_manager_url'] ?? '') : '']);
     }
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') ar_send(404, ['error' => 'Route not found.']);
     if (($_SERVER['HTTP_ORIGIN'] ?? '') !== rtrim((string) ($config['app_origin'] ?? ''), '/')) ar_send(403, ['error' => 'Request origin is not allowed.']);
