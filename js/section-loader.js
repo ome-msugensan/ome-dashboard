@@ -10,7 +10,7 @@
     { routes: ['licensure', 'licensure-topnotchers', 'licensure-manage'], chartRoutes: ['licensure'], files: ['licensure.js'] },
     { routes: ['kpi', 'kpi-manage'], styles: ['kpi'], files: ['kpi.js'] },
     { routes: ['dpcr','dpcr-trash'], styles: ['kpi','dpcr'], files: ['dpcr.js'] },
-    { routes: ['finance', 'finance-findings', 'finance-annexes'], chartRoutes: ['finance'], styles: ['finance'], files: ['finance.js'] },
+    { routes: ['finance', 'finance-findings', 'finance-annexes', 'finance-manage'], chartRoutes: ['finance'], styles: ['finance'], files: ['finance.js', 'finance-manage.js'] },
     { routes: ['infrastructure', 'infrastructure-manage'], styles: ['infrastructure', 'infrastructure-gallery'], files: ['infrastructure-gallery.js', 'infrastructure.js'] },
     { routes: ['publications', 'publications-dashboard', 'publications-manage', 'publications-unpublished', 'publication-rankings', 'faculty-rankings'], styles: ['kpi', 'publications'], files: ['scopus-review.js', 'publications.js'] },
     { routes: ['annual-report'], styles: ['kpi', 'annual-report', 'annual-reader'], files: ['annual-reader.js', 'annual-report.js'] },
@@ -51,6 +51,8 @@
   scriptRevisions['kpi.js'] = '20261215-kpi-office-display';
   scriptRevisions['licensure.js'] = '20261215-examination-names';
   scriptRevisions['dpcr.js'] = '20261216-dpcr-symbols';
+  scriptRevisions['finance.js'] = scriptRevisions['finance-manage.js'] = '20261216-manage';
+  scriptRevisions['change-history.js'] = '20261216-finance';
   function loadScript(file) {
     if (!scripts.has(file)) {
       const script = document.createElement('script');

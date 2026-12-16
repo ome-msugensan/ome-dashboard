@@ -48,3 +48,8 @@ table .fin-total td { background: var(--gold-soft); color: var(--brand-dark); fo
 .fin-page td.num, .fin-page th.num { white-space: nowrap; overflow-wrap: normal; }
 .fin-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .fin-card-head h3 { margin: 0; }
+/* Manage Data editor */
+.fin-dialog h3 { margin: 22px 0 6px; color: var(--brand-dark); }
+.fin-dialog .lic-table.fin-edit-table { min-width: 720px; }
+.fin-edit-table :is(input, textarea) { width: 100%; min-width: 120px; }
+.fin-edit-table textarea { min-width: 220px; resize: vertical; }

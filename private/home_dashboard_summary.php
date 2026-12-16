@@ -100,7 +100,12 @@ function home_dashboard_summary(PDO $db): array {
         'publications' => fn() => home_publications($db),
         'infrastructure' => fn() => $db->query('SELECT period, COUNT(*) AS projects, SUM(actual >= 100) AS completed
             FROM infrastructure_reports GROUP BY period ORDER BY period DESC LIMIT 1')->fetch() ?: ['period' => '', 'projects' => 0, 'completed' => 0],
-        'annual' => fn() => $db->query('SELECT COUNT(*) AS reports, MAX(report_year) AS latestYear FROM annual_reports')->fetch()
+        'annual' => fn() => $db->query('SELECT COUNT(*) AS reports, MAX(report_year) AS latestYear FROM annual_reports')->fetch(),
+        'finance' => function () use ($db) {
+            $years = [];
+            foreach ($db->query('SELECT fiscal_year, content FROM finance_years') as $row) $years[$row['fiscal_year']] = json_decode($row['content'], true);
+            return ['years' => (object) $years];
+        }
     ];
     $summaries = [];
     foreach ($sources as $name => $read) {

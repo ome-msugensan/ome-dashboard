@@ -21,10 +21,10 @@
   }
 
   /* ------------------------------ Data ------------------------------ */
-  const { years: YEARS, release: RELEASE } = window.OMEFinanceFigures;
-
-  // Annex A: GAA appropriation by expense class (PhP).
-  const GAA = {
+  // Everything below is the report as first published. Administrators can replace any fiscal year
+  // (or add one) in Manage Data; saved years come from finance_api.php and take the place of these.
+  // Annex A of the report: GAA appropriation by expense class. FY 2024 differs from the sum of its line items.
+  const REPORT_GAA = {
     ps: [326570000, 350331000, 383720000, 395675000, 430317187, 475467000, 544492000],
     mooe: [28214000, 31669000, 43204000, 95971000, 110603000, 143993000, 154793000],
     co: [10000000, 76100000, 28562000, 110000000, 2140000000, 1005000000, 265000000]
@@ -41,7 +41,7 @@
 
   // Annex I: Budget execution report (Budget Management Office), PhP, as recorded. FY 2026 is as of July 2026.
   // [year, class, appropriation, allotment, obligation, disbursement, unreleased, unobligated, unpaid, flagged]
-  const BMO = [
+  const BMO_REPORT = [
     [2020, 'PS', 326570000.00, 312753000.00, 309865511.00, 307530242.37, 13817000.00, 2887489.00, 2335268.63],
     [2020, 'MOOE', 28314000.00, 25212600.00, 25212152.79, 23102709.55, 3101400.00, 447.21, 2109443.24],
     [2020, 'CO', 10000000.00, 0, 0, 0, 0, 0, 0],
@@ -70,23 +70,28 @@
     [2026, 'MOOE', 110603000.00, 110603000.00, 111017166.47, 79533642.13, 0, 48775833.53, 31483524.34],
     [2026, 'CO', 2140000000.00, 2065000000.00, 136360000.00, 20454000.00, 35000000.00, 93640000.00, 115906000.00],
     [2026, 'Total', 2680920187.00, 2604789960.00, 566301602.29, 415928115.22, 69904236.00, 328079161.71, 150373487.07, true]
-  ].map(([year, cls, approp, allot, oblig, disb, unreleased, unobligated, unpaid, flagged]) => ({ year, cls, approp, allot, oblig, disb, unreleased, unobligated, unpaid, flagged: !!flagged }));
-  const bmo = (year, cls) => BMO.find(r => r.year === year && r.cls === cls);
-
-  // Report body figures (corrected where Annex I notes a recording error).
-  const UTIL = YEARS.map(year => {
-    const t = bmo(year, 'Total');
-    return { year, allot: year === 2026 ? 894380764 : t.allot, oblig: t.oblig, disb: t.disb };
-  });
-  const BALANCES = [
-    [2020, 26.92, true, 2.89, 4.45, 'PS unreleased 13.82; CO infirmary unreleased 10.00'],
-    [2021, 17.80, false, 0.01, 51.33, 'CO unpaid obligations 51.04'],
-    [2022, 28.84, false, 10.59, 26.46, 'PS unreleased 22.26; CO unpaid obligations 21.79'],
-    [2023, 24.45, false, 0.02, 105.51, 'CO unpaid obligations 105.16'],
-    [2024, 76.13, true, 5.72, 727.88, 'CO unpaid obligations 723.69; CO unreleased 75.00'],
-    [2025, 1021.60, false, 0.84, 12.24, 'CO ICT project unreleased 1,000.00'],
-    ['2026 (Jul)', 69.90, false, 328.08, 150.37, 'PS unobligated 185.66; CO unpaid 115.91']
   ];
+
+  // Dashboard totals that the report corrects instead of adding up the Budget Office rows.
+  const CORRECTED = { 2020: { unreleased: 26918400, unpaid: 4450000 }, 2024: { unreleased: 76130227 }, 2026: { approp: 964285000, allot: 894380764 } };
+  const BALANCE_NOTES = {
+    2020: 'PS unreleased 13.82; CO infirmary unreleased 10.00', 2021: 'CO unpaid obligations 51.04',
+    2022: 'PS unreleased 22.26; CO unpaid obligations 21.79', 2023: 'CO unpaid obligations 105.16',
+    2024: 'CO unpaid obligations 723.69; CO unreleased 75.00', 2025: 'CO ICT project unreleased 1,000.00',
+    2026: 'PS unobligated 185.66; CO unpaid 115.91'
+  };
+  const RECORDING_NOTES = {
+    2020: '2020 CO: PhP 10,000,000.00 was appropriated but not allotted; the unreleased appropriation should read 10,000,000.00 (2020 total unreleased: 26,918,400.00).',
+    2024: '2024 CO: the unreleased appropriation should read 75,000,000.00 (2,140,000,000.00 − 2,065,000,000.00); 2024 total unreleased: 76,130,227.00.',
+    2026: '2026 Total: the appropriation cell shows the allotment total and the allotment cell shows the obligation total. Correct totals: appropriation 964,285,000.00; allotment 894,380,764.00. The Appropriation column may include funds beyond the GAA (see Finding 2.3).'
+  };
+  const FLAGGED = { 2024: ['CO'], 2026: ['Total'] };
+  const CLASSES = ['PS', 'MOOE', 'CO'];
+  // These three can be worked out from the other figures; a stored value means the record shows something else.
+  const DERIVED = { unreleased: ['approp', 'allot'], unobligated: ['allot', 'oblig'], unpaid: ['oblig', 'disb'] };
+  const BASE_FIELDS = ['approp', 'allot', 'oblig', 'disb'];
+  const difference = (row, key) => row[DERIVED[key][0]] - row[DERIVED[key][1]];
+
   const RECONCILE = [
     [2024, 'CO', '2,140.00', '2,140.00', '0.00', 'Includes major projects (Campus Modernization Program, Advanced Campus Network Development, etc.)'],
     [2022, 'MOOE', '43.20', '98.40', '+55.20', 'Equals the FY 2023 Free Higher Education line exactly; confirm whether FY 2022 FHE funds were released separately or the figure was carried over in error'],
@@ -161,6 +166,88 @@
       [PRJ, LFP + 'Product Development and Commercialization of Indigenous Crop and Fish Products Phase III, MSU-General Santos', 5000000, 0, 0],
       [PRJ, LFP + 'Construction of Academic Facility for Peace, Culture and Arts, MSU - General Santos', 0, 0, 35000000]] }
   };
+
+  function builtIn(year) {
+    if (!LINES[year]) return null;
+    const i = year - 2020;
+    const execution = {};
+    CLASSES.forEach(cls => {
+      const raw = BMO_REPORT.find(r => r[0] === year && r[1] === cls);
+      const row = { approp: raw[2], allot: raw[3], oblig: raw[4], disb: raw[5] };
+      Object.keys(DERIVED).forEach((key, k) => { row[key] = Math.abs(raw[6 + k] - difference(row, key)) > 0.005 ? raw[6 + k] : null; });
+      execution[cls] = row;
+    });
+    const corrected = CORRECTED[year] || {};
+    const annexA = {};
+    ['ps', 'mooe', 'co'].forEach((key, k) => {
+      const added = LINES[year].rows.reduce((n, row) => n + row[2 + k], 0);
+      annexA[key] = REPORT_GAA[key][i] === added ? null : REPORT_GAA[key][i];
+    });
+    return {
+      asOf: year === 2026 ? 'July 2026' : '', driver: DRIVERS[i], source: LINES[year].source,
+      lines: LINES[year].rows.map(row => [...row]), execution,
+      totals: { ...annexA, approp: corrected.approp ?? null, allot: corrected.allot ?? null, unreleased: corrected.unreleased ?? null, unpaid: corrected.unpaid ?? null },
+      balanceNote: BALANCE_NOTES[year] || '', recordingNote: RECORDING_NOTES[year] || ''
+    };
+  }
+
+  // Full figures for one year: GAA classes from the line items, totals from the Budget Office rows.
+  function compute(year, content) {
+    const sum = (list, pick) => list.reduce((n, item) => n + (Number(pick(item)) || 0), 0);
+    const stated = content.totals || {};
+    const gaa = { ps: stated.ps ?? sum(content.lines, r => r[2]), mooe: stated.mooe ?? sum(content.lines, r => r[3]), co: stated.co ?? sum(content.lines, r => r[4]) };
+    const rows = CLASSES.map(cls => {
+      const source = content.execution[cls] || {};
+      const row = { year, cls };
+      BASE_FIELDS.forEach(key => { row[key] = Number(source[key]) || 0; });
+      Object.keys(DERIVED).forEach(key => { row[key] = source[key] ?? difference(row, key); });
+      row.flagged = (FLAGGED[year] || []).includes(cls);
+      return row;
+    });
+    const total = { year, cls: 'Total', flagged: (FLAGGED[year] || []).includes('Total') };
+    [...BASE_FIELDS, ...Object.keys(DERIVED)].forEach(key => { total[key] = Math.round(sum(rows, r => r[key]) * 100) / 100; });
+    const totals = content.totals || {};
+    return {
+      year, content, gaa, rows: [...rows, total],
+      approp: totals.approp ?? total.approp, allot: totals.allot ?? total.allot,
+      oblig: total.oblig, disb: total.disb,
+      unreleased: totals.unreleased ?? total.unreleased, adjusted: totals.unreleased != null,
+      unobligated: total.unobligated, unpaid: totals.unpaid ?? total.unpaid
+    };
+  }
+
+  /* ------------------------------ Saved figures ------------------------------ */
+  const state = { saved: {}, canEdit: false, installed: true };
+  let YEARS, DATA, GAA, BMO, RELEASE, UTIL, edited;
+
+  function build() {
+    const all = new Set([...Object.keys(LINES).map(Number), ...Object.keys(state.saved).map(Number)]);
+    YEARS = [...all].sort((a, b) => a - b);
+    DATA = YEARS.map(year => compute(year, state.saved[year]?.content || builtIn(year)));
+    edited = Object.keys(state.saved).length > 0;
+    GAA = { ps: DATA.map(d => d.gaa.ps), mooe: DATA.map(d => d.gaa.mooe), co: DATA.map(d => d.gaa.co) };
+    BMO = DATA.flatMap(d => d.rows);
+    const rounded = v => Math.round(v / 1e3) / 1e3;
+    RELEASE = { approp: DATA.map(d => rounded(d.approp)), allot: DATA.map(d => rounded(d.allot)) };
+    UTIL = DATA.map(d => ({ year: d.year, allot: d.allot, oblig: d.oblig, disb: d.disb }));
+  }
+  const bmo = (year, cls) => BMO.find(r => r.year === year && r.cls === cls);
+  const lineItems = year => DATA.find(d => d.year === year).content;
+
+  // Pages keep working on the built-in figures if the saved ones cannot be read.
+  async function load() {
+    try {
+      const response = await fetch('finance_api.php?action=data', { credentials: 'same-origin', cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Unavailable');
+      state.saved = data.years || {};
+      state.canEdit = Boolean(data.canEdit);
+      state.installed = data.installed !== false;
+      state.error = '';
+    } catch (error) { state.error = error.message || 'Unavailable'; }
+    build();
+  }
+  build();
 
   const FINDINGS = [
     { section: 'II. Overview of the Annual Budget', items: [
@@ -239,14 +326,15 @@
   const fmtPeso2 = v => Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const pct = (a, b, d = 1) => b ? (a / b * 100).toFixed(d) + '%' : '—';
   const signed = (v, d = 2) => (v > 0 ? '+' : v < 0 ? '−' : '') + fmtM(Math.abs(v), d);
-  const yearLabels = YEARS.map(y => y === 2026 ? '2026 (Jul)' : String(y));
+  const yearLabel = d => d.content.asOf ? `${d.year} (${d.content.asOf.slice(0, 3)})` : String(d.year);
+  const span = () => `FY ${YEARS[0]}–${YEARS[YEARS.length - 1]}`;
   const moneyTick = v => '₱' + Number(v).toLocaleString('en-US') + 'M';
 
   function head(title, subtitle) {
     return `<div class="section-head fin-page-head"><div><span class="fin-eyebrow">Office of Monitoring and Evaluation · Financial Performance</span><h2>${title}</h2><p class="muted">${subtitle}</p></div></div>`;
   }
   function subnav(active) {
-    const links = [['finance', 'Budget Dashboard'], ['finance-findings', 'Findings & Recommendations'], ['finance-annexes', 'Line Items & Execution Report']];
+    const links = [['finance', 'Budget Dashboard'], ['finance-findings', 'Findings & Recommendations'], ['finance-annexes', 'Line Items & Execution Report'], ...(state.canEdit ? [['finance-manage', 'Manage Data']] : [])];
     return `<nav class="fin-subnav no-print" aria-label="Financial Performance pages">${links.map(([route, label]) =>
       `<a href="#/${route}"${route === active ? ' class="active" aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`;
   }
@@ -254,20 +342,27 @@
 
   /* ------------------------------ Budget dashboard ------------------------------ */
   function dashboard(el) {
-    el.innerHTML = head('University Financial Performance', 'GAA budget allocation and utilization of MSU – General Santos, FY 2020–2026: appropriations, allotments, obligations and disbursements by expense class.') + subnav('finance') + `
+    const yearLabels = DATA.map(yearLabel);
+    const first = DATA[0], last = DATA[DATA.length - 1], n = DATA.length - 1;
+    const peak = YEARS[YEARS.map((y, i) => total(i)).indexOf(Math.max(...YEARS.map((y, i) => total(i))))];
+    const growth = total(0) ? Math.round((total(n) / total(0) - 1) * 100) : 0;
+    const sumOf = pick => DATA.filter(d => !d.content.asOf).reduce((v, d) => v + pick(d), 0);
+    // The report's own wording is used until a figure is changed; after that, headings state only what the numbers show.
+    const words = (original, updated) => edited ? updated : original;
+    el.innerHTML = head('University Financial Performance', `GAA budget allocation and utilization of MSU – General Santos, ${span()}: appropriations, allotments, obligations and disbursements by expense class.`) + subnav('finance') + `
       <div class="stack fin-page">
         <div class="card">
-          <h3>Release Rates Held at 93–97% Every Year Except 2025</h3>
+          <h3>${words('Release Rates Held at 93–97% Every Year Except 2025', 'Allotment Release Rates by Year')}</h3>
           <p class="small muted">Appropriation vs. allotment, PhP millions. The percentage is the share of the appropriation released by DBM.</p>
           <div class="chart-box tall"><canvas id="finRelease"></canvas></div>
-          <p class="fin-note">2024 includes PhP 2,050M CO not in the baseline GAA. The 2025 gap is the PhP 1,000M ICT project that was not released. 2026 is as of July (appropriation corrected to PhP 964.29M).</p>
+          <p class="fin-note">${words('2024 includes PhP 2,050M CO not in the baseline GAA. The 2025 gap is the PhP 1,000M ICT project that was not released. 2026 is as of July (appropriation corrected to PhP 964.29M).', esc(DATA.filter(d => d.content.asOf).map(d => `${d.year} is as of ${d.content.asOf}.`).join(' ')))}</p>
         </div>
 
         <div class="card">
           <h3>GAA Appropriation by Year</h3>
-          <p class="small muted">The appropriation rose 164% over seven years and peaked in FY 2024.</p>
+          <p class="small muted">${words('The appropriation rose 164% over seven years and peaked in FY 2024.', `The appropriation ${growth >= 0 ? 'rose' : 'fell'} ${Math.abs(growth)}% from FY ${first.year} to FY ${last.year} and peaked in FY ${peak}.`)}</p>
           <div class="table-wrap"><table><thead><tr><th>Fiscal Year</th><th class="num">GAA Appropriation (PhP M)</th><th class="num">Change vs. Prior Year (PhP M)</th><th class="num">Change (%)</th><th>Main Driver</th></tr></thead><tbody>
-            ${YEARS.map((y, i) => { const t = total(i), p = i ? total(i - 1) : null; return `<tr><td>${y}</td><td class="num">${fmtM(M(t))}</td><td class="num">${p == null ? '—' : signed(M(t - p))}</td><td class="num">${p == null ? '—' : signed((t / p - 1) * 100, 1) + '%'}</td><td>${esc(DRIVERS[i])}</td></tr>`; }).join('')}
+            ${YEARS.map((y, i) => { const t = total(i), p = i ? total(i - 1) : null; return `<tr><td>${y}</td><td class="num">${fmtM(M(t))}</td><td class="num">${p == null ? '—' : signed(M(t - p))}</td><td class="num">${p == null ? '—' : signed((t / p - 1) * 100, 1) + '%'}</td><td>${esc(DATA[i].content.driver)}</td></tr>`; }).join('')}
           </tbody></table></div>
         </div>
 
@@ -278,18 +373,18 @@
             <div class="chart-box tall"><canvas id="finClass"></canvas></div>
           </div>
           <div class="card">
-            <h3>PS Share Fell From 89.5% to 56.5%</h3>
+            <h3>${words('PS Share Fell From 89.5% to 56.5%', `PS Share Went From ${pct(GAA.ps[0], total(0))} to ${pct(GAA.ps[n], total(n))}`)}</h3>
             <p class="small muted">GAA appropriation by expense class (PhP M).</p>
             <div class="table-wrap"><table><thead><tr><th>Year</th><th class="num">PS</th><th class="num">MOOE</th><th class="num">CO</th><th class="num">Total</th><th class="num">PS Share</th></tr></thead><tbody>
               ${YEARS.map((y, i) => `<tr><td>${y}</td><td class="num">${fmtM(M(GAA.ps[i]))}</td><td class="num">${fmtM(M(GAA.mooe[i]))}</td><td class="num">${fmtM(M(GAA.co[i]))}</td><td class="num"><b>${fmtM(M(total(i)))}</b></td><td class="num">${pct(GAA.ps[i], total(i))}</td></tr>`).join('')}
             </tbody></table></div>
-            <p class="fin-note">PS +66.7%, MOOE about 5.5 times, and CO from PhP 10.00M to a PhP 2,140.00M peak in 2024.</p>
+            ${words('<p class="fin-note">PS +66.7%, MOOE about 5.5 times, and CO from PhP 10.00M to a PhP 2,140.00M peak in 2024.</p>', '')}
           </div>
         </div>
 
         <div class="card">
           <h3>Budget Utilization: Allotment, Obligation and Disbursement</h3>
-          <p class="small muted">All expense classes, PhP millions. The University obligated 97.8–100% of its allotments in FY 2020–2025, but disbursements trailed obligations, especially in 2021, 2023 and 2024.</p>
+          <p class="small muted">All expense classes, PhP millions.${words(' The University obligated 97.8–100% of its allotments in FY 2020–2025, but disbursements trailed obligations, especially in 2021, 2023 and 2024.', '')}</p>
           <div class="chart-box tall"><canvas id="finUtil"></canvas></div>
           <div class="table-wrap"><table><thead><tr><th>Fiscal Year</th><th class="num">Allotment</th><th class="num">Obligation</th><th class="num">Disbursement</th><th class="num">Obligated / Allotment</th><th class="num">Disbursed / Obligation</th></tr></thead><tbody>
             ${UTIL.map((u, i) => `<tr><td>${yearLabels[i]}</td><td class="num">${fmtM(M(u.allot))}</td><td class="num">${fmtM(M(u.oblig))}</td><td class="num">${fmtM(M(u.disb))}</td><td class="num">${pct(u.oblig, u.allot)}</td><td class="num">${pct(u.disb, u.oblig)}</td></tr>`).join('')}
@@ -297,23 +392,23 @@
         </div>
 
         <div class="card">
-          <h3>0–65% of Capital Outlay Obligations Were Paid by Year-End</h3>
-          <p class="small muted">Disbursements as a share of obligations by expense class. 2020 CO had no obligations. These are year-end snapshots; unpaid amounts may be settled the following year. 2026 is as of July.</p>
+          <h3>${words('0–65% of Capital Outlay Obligations Were Paid by Year-End', 'Share of Obligations Paid by Year-End')}</h3>
+          <p class="small muted">Disbursements as a share of obligations by expense class. ${words('2020 CO had no obligations. ', '')}These are year-end snapshots; unpaid amounts may be settled the following year.${words(' 2026 is as of July.', '')}</p>
           <div class="chart-box"><canvas id="finDisb"></canvas></div>
         </div>
 
         <div class="card">
           <h3>Outstanding Balances by Year</h3>
-          <p class="small muted">PhP millions. From FY 2020 to 2025, cumulative unreleased appropriations reached ₱1.20 billion and year-end unpaid obligations ₱927.87 million; Capital Outlay accounted for about 91% and 97% of them.</p>
+          <p class="small muted">PhP millions.${words(' From FY 2020 to 2025, cumulative unreleased appropriations reached ₱1.20 billion and year-end unpaid obligations ₱927.87 million; Capital Outlay accounted for about 91% and 97% of them.', ` Completed years add up to ₱${fmtM(M(sumOf(d => d.unreleased)))} million unreleased and ₱${fmtM(M(sumOf(d => d.unpaid)))} million unpaid.`)}</p>
           <div class="table-wrap"><table><thead><tr><th>Fiscal Year</th><th class="num">Unreleased Appropriation</th><th class="num">Unobligated Allotment</th><th class="num">Unpaid Obligation</th><th>Largest Component</th></tr></thead><tbody>
-            ${BALANCES.map(([y, unrel, adj, unob, unpaid, note]) => `<tr><td>${y}</td><td class="num">${fmtM(unrel)}${adj ? '*' : ''}</td><td class="num">${fmtM(unob)}</td><td class="num">${fmtM(unpaid)}</td><td>${esc(note)}</td></tr>`).join('')}
+            ${DATA.map(d => `<tr><td>${yearLabel(d)}</td><td class="num">${fmtM(M(d.unreleased))}${d.adjusted ? '*' : ''}</td><td class="num">${fmtM(M(d.unobligated))}</td><td class="num">${fmtM(M(d.unpaid))}</td><td>${esc(d.content.balanceNote)}</td></tr>`).join('')}
           </tbody></table></div>
-          <p class="fin-note">* Adjusted to include Capital Outlay appropriations that were not allotted (₱10.00 million in 2020 and ₱75.00 million in 2024), which were not reflected in the unreleased appropriations reported by the University Budget Office.</p>
+          <p class="fin-note">${words('* Adjusted to include Capital Outlay appropriations that were not allotted (₱10.00 million in 2020 and ₱75.00 million in 2024), which were not reflected in the unreleased appropriations reported by the University Budget Office.', '* Adjusted from the total reported by the University Budget Office.')}</p>
         </div>
 
         <div class="grid g2">
           <div class="card">
-            <h3>Most Significant Changes, 2020–2026</h3>
+            <h3>Most Significant Changes, 2020–2026</h3>${words('', '<p class="small muted">As written in the FY 2020–2026 report; figures changed since then are not reflected here.</p>')}
             <ol class="fin-list">
               <li><b>Scale.</b> The GAA appropriation rose from PhP 364.78M to PhP 964.29M (+164%), reaching a peak of PhP 2.68B in 2024. MOOE grew 5.5 times and PS 66.7%.</li>
               <li><b>Composition.</b> PS fell from 89.5% to 56.5% of the budget as MOOE programs and projects expanded.</li>
@@ -406,6 +501,7 @@
     </details>`;
     el.innerHTML = head('Findings & Recommendations', 'Observations from the GAA budget allocation and utilization review, matters for validation, and recommended actions for the concerned offices.') + subnav('finance-findings') + `
       <div class="stack fin-page">
+        ${edited ? '<p class="fin-note" role="note">This text is from the FY 2020–2026 report. Some figures have been updated in Manage Data since it was written.</p>' : ''}
         <div class="grid g2">
           <div class="card">
             <h3>Purpose of the Review</h3>
@@ -466,19 +562,20 @@
   let annexYear = 2026;
   function annexes(el) {
     const linkedYear = Number(O.readFilters({ year: '' }).year);
-    const latestYear = Math.max(...Object.keys(LINES).map(Number));
-    annexYear = Object.hasOwn(LINES, linkedYear) ? linkedYear : latestYear;
+    annexYear = YEARS.includes(linkedYear) ? linkedYear : YEARS[YEARS.length - 1];
     const render = () => {
-      const data = LINES[annexYear], i = YEARS.indexOf(annexYear);
+      const data = lineItems(annexYear), i = YEARS.indexOf(annexYear);
+      const annex = String.fromCharCode(66 + i);
       el.querySelector('#finYearContext').innerHTML = OMEUI.context('Budget line items', [`Fiscal year ${annexYear}`]);
       const lineTable = `<div class="table-wrap"><table class="fin-lines"><thead><tr><th>Budget Category</th><th>Line Item / Program</th><th class="num">PS (PhP)</th><th class="num">MOOE (PhP)</th><th class="num">CO (PhP)</th><th class="num">Total (PhP)</th></tr></thead><tbody>
-        ${data.rows.map(([cat, item, ps, mooe, co]) => `<tr><td>${esc(cat)}</td><td>${esc(item)}</td><td class="num">${fmtPeso(ps)}</td><td class="num">${fmtPeso(mooe)}</td><td class="num">${fmtPeso(co)}</td><td class="num">${fmtPeso(ps + mooe + co)}</td></tr>`).join('')}
+        ${data.lines.map(([cat, item, ps, mooe, co]) => `<tr><td>${esc(cat)}</td><td>${esc(item)}</td><td class="num">${fmtPeso(ps)}</td><td class="num">${fmtPeso(mooe)}</td><td class="num">${fmtPeso(co)}</td><td class="num">${fmtPeso(ps + mooe + co)}</td></tr>`).join('')}
         <tr class="fin-total"><td colspan="2">TOTAL, MSU-General Santos (${annexYear})</td><td class="num">${fmtPeso(GAA.ps[i])}</td><td class="num">${fmtPeso(GAA.mooe[i])}</td><td class="num">${fmtPeso(GAA.co[i])}</td><td class="num">${fmtPeso(total(i))}</td></tr>
       </tbody></table></div>`;
-      el.querySelector('#finLines').innerHTML = `<p class="small muted">Annex ${data.annex}. GAA FY ${annexYear} line items.</p>${lineTable}<p class="fin-note">Source: ${esc(data.source)}</p>`;
+      el.querySelector('#finLines').innerHTML = `<p class="small muted">Annex ${annex}. GAA FY ${annexYear} line items.</p>${lineTable}<p class="fin-note">Source: ${esc(data.source)}</p>`;
     };
     // Years come from the line-item data, newest first, so a newly added fiscal year appears in the filter on its own.
-    const lineYears = Object.keys(LINES).map(Number).sort((a, b) => b - a);
+    const lineYears = [...YEARS].sort((a, b) => b - a);
+    const notes = DATA.map(d => d.content.recordingNote).filter(Boolean);
     el.innerHTML = head('Line Items & Execution Report', 'The data behind the review: GAA line items for each fiscal year and the Budget Management Office\'s budget execution report.') + subnav('finance-annexes') + `
       <div class="stack fin-page">
         <div class="card">
@@ -489,17 +586,17 @@
           </tbody></table></div>
         </div>
         <div class="card">
-          <div class="fin-card-head"><h3>Annexes B–H. GAA Line Items by Fiscal Year</h3>
+          <div class="fin-card-head"><h3>Annexes B–${String.fromCharCode(65 + YEARS.length)}. GAA Line Items by Fiscal Year</h3>
             <label class="fin-year-filter">Fiscal year<select id="finYear">${lineYears.map(y => `<option value="${y}"${y === annexYear ? ' selected' : ''}>FY ${y}</option>`).join('')}</select></label></div><div id="finYearContext"></div>
           <div id="finLines"></div>
         </div>
         <div class="card">
-          <h3>Annex I. Budget Execution Report, FY 2020–2026 (Budget Management Office)</h3>
-          <p class="small muted">PhP, as recorded in the Report tab. FY 2026 is as of July 2026. Rows marked † contain recording errors noted below; the dashboard uses the corrected figures.</p>
+          <h3>Annex ${String.fromCharCode(66 + YEARS.length)}. Budget Execution Report, ${span()} (Budget Management Office)</h3>
+          <p class="small muted">PhP, as recorded in the Report tab.${DATA.filter(d => d.content.asOf).map(d => ` FY ${d.year} is as of ${esc(d.content.asOf)}.`).join('')} Rows marked † contain recording errors noted below; the dashboard uses the corrected figures.</p>
           <div class="table-wrap"><table class="fin-exec"><thead><tr><th>Fiscal Year</th><th>Class</th><th class="num">Appropriation</th><th class="num">Allotment</th><th class="num">Obligation</th><th class="num">Disbursement</th><th class="num">Unreleased Appropriation</th><th class="num">Unobligated Allotment</th><th class="num">Unpaid Obligation</th></tr></thead><tbody>
-            ${BMO.map(r => `<tr${r.cls === 'Total' ? ' class="fin-total"' : ''}><td>${r.year === 2026 ? '2026 (Jul)' : r.year}</td><td>${r.cls}${r.flagged ? ' †' : ''}</td>${['approp', 'allot', 'oblig', 'disb', 'unreleased', 'unobligated', 'unpaid'].map(k => `<td class="num">${fmtPeso2(r[k])}</td>`).join('')}</tr>`).join('')}
+            ${BMO.map(r => `<tr${r.cls === 'Total' ? ' class="fin-total"' : ''}><td>${yearLabel(DATA[YEARS.indexOf(r.year)])}</td><td>${r.cls}${r.flagged ? ' †' : ''}</td>${['approp', 'allot', 'oblig', 'disb', 'unreleased', 'unobligated', 'unpaid'].map(k => `<td class="num">${fmtPeso2(r[k])}</td>`).join('')}</tr>`).join('')}
           </tbody></table></div>
-          <p class="fin-note"><b>† Recording notes.</b> (1) 2020 CO: PhP 10,000,000.00 was appropriated but not allotted; the unreleased appropriation should read 10,000,000.00 (2020 total unreleased: 26,918,400.00). (2) 2024 CO: the unreleased appropriation should read 75,000,000.00 (2,140,000,000.00 − 2,065,000,000.00); 2024 total unreleased: 76,130,227.00. (3) 2026 Total: the appropriation cell shows the allotment total and the allotment cell shows the obligation total. Correct totals: appropriation 964,285,000.00; allotment 894,380,764.00. The Appropriation column may include funds beyond the GAA (see Finding 2.3).</p>
+          ${notes.length ? `<p class="fin-note"><b>† Recording notes.</b> ${notes.map((note, i) => `(${i + 1}) ${esc(note)}`).join(' ')}</p>` : ''}
         </div>
         ${sourceNote}
       </div>`;
@@ -507,7 +604,21 @@
     render();
   }
 
-  O.views.finance = dashboard;
-  O.views['finance-findings'] = findings;
-  O.views['finance-annexes'] = annexes;
+  // Read saved figures before drawing; ignore the answer if the visitor has moved on meanwhile.
+  let visit = 0;
+  O.addChartCleanup(() => { visit++; });
+  const page = render => async el => {
+    const mine = ++visit;
+    await load();
+    if (mine === visit) render(el);
+  };
+  O.views.finance = page(dashboard);
+  O.views['finance-findings'] = page(findings);
+  O.views['finance-annexes'] = page(annexes);
+
+  // Shared with the Manage Data page (finance-manage.js).
+  O.finance = {
+    state, load, compute, builtIn, subnav, head, difference, CLASSES, BASE_FIELDS, DERIVED,
+    years: () => YEARS, data: () => DATA
+  };
 })();

@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="css/dpcr.css?v=20261216-dpcr-trash-page">
   <link rel="stylesheet" href="css/infrastructure.css?v=20261124-target-actual">
   <link rel="stylesheet" href="css/infrastructure-gallery.css?v=20261216-gallery">
-  <link rel="stylesheet" href="css/finance.css?v=20261108-title-case-v3">
+  <link rel="stylesheet" href="css/finance.css?v=20261216-manage">
   <link rel="stylesheet" href="css/publications.css?v=20261202-change-log">
   <link rel="stylesheet" href="css/annual-report.css?v=20261115-confirm-v1">
   <link rel="stylesheet" href="css/annual-reader.css?v=20261110-annual-reader-v2">
@@ -57,7 +57,7 @@
           <a href="#/licensure" data-route="licensure">Performance Dashboard</a><a href="#/licensure-topnotchers" data-route="licensure-topnotchers">Topnotchers</a><a href="#/licensure-manage" data-route="licensure-manage" data-manage-data>Manage Data</a>
         </div>
         <div class="mobile-nav-section"><button type="button" class="mobile-nav-heading">University KPI Monitoring</button><a href="#/kpi" data-route="kpi">KPI Dashboard</a><a href="#/dpcr" data-route="dpcr">DPCR Records</a><a href="#/dpcr-trash" data-route="dpcr-trash" data-admin-only>Recently Deleted</a><a href="#/kpi-manage" data-route="kpi-manage" data-manage-data>Manage Data</a></div>
-        <div class="mobile-nav-section"><button type="button" class="mobile-nav-heading">Financial Performance</button><a href="#/finance" data-route="finance">Budget Dashboard</a><a href="#/finance-findings" data-route="finance-findings">Findings &amp; Recommendations</a><a href="#/finance-annexes" data-route="finance-annexes">Line Items &amp; Execution Report</a></div>
+        <div class="mobile-nav-section"><button type="button" class="mobile-nav-heading">Financial Performance</button><a href="#/finance" data-route="finance">Budget Dashboard</a><a href="#/finance-findings" data-route="finance-findings">Findings &amp; Recommendations</a><a href="#/finance-annexes" data-route="finance-annexes">Line Items &amp; Execution Report</a><a href="#/finance-manage" data-route="finance-manage" data-manage-data>Manage Data</a></div>
         <div class="mobile-nav-section"><button type="button" class="mobile-nav-heading">Infrastructure Projects</button><a href="#/infrastructure" data-route="infrastructure">Project Dashboard</a><a href="#/infrastructure-manage" data-route="infrastructure-manage" data-manage-data hidden>Manage Data</a></div>
         <div class="mobile-nav-section"><button type="button" class="mobile-nav-heading">Publications</button><a href="#/publications-dashboard" data-route="publications-dashboard">Summary Dashboard</a><a href="#/publications" data-route="publications">Scopus-Indexed Publications</a><a href="#/publication-rankings" data-route="publication-rankings">Department Rankings</a><a href="#/faculty-rankings" data-route="faculty-rankings">Faculty Rankings</a><a href="#/publications-unpublished" data-route="publications-unpublished" hidden>Unpublished Publications</a><a href="#/publications-manage" data-route="publications-manage" data-manage-data hidden>Manage Data</a></div>
         <a href="#/annual-report" data-route="annual-report">Annual Reports</a>
@@ -159,8 +159,8 @@
     </div>
   </footer>
 
-  <script src="js/finance-figures.js?v=1"></script>
-  <script src="js/home.js?v=20261124-title-case"></script>
+  <script src="js/finance-figures.js?v=2"></script>
+  <script src="js/home.js?v=20261216-finance"></script>
   <script>
     if (window.Chart && window.matchMedia) {
       const chartMotionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -174,11 +174,11 @@
   <script src="js/confirm-dialog.js?v=20261115-confirm-v1"></script>
   <script src="js/workspace-ui.js?v=2"></script>
   <script src="js/numeric-alignment.js?v=20261124-centered-affiliations"></script>
-  <script src="js/section-loader.js?v=38"></script>
+  <script src="js/section-loader.js?v=39"></script>
   <script>
     const mobileMenu = document.getElementById('mobileMenu');
     const mobileNavToggle = document.getElementById('mobileNavToggle');
-    const mobilePageNames = { infrastructure: 'Infrastructure Projects', 'infrastructure-manage': 'Manage Infrastructure Data', home: 'Home', dashboard: 'Survey Dashboard', evaluate: 'Evaluate an Office', quality: 'Service Quality', reports: 'Reports', ter: 'Teaching Efficiency Rating Summary Dashboard', 'ter-performance': 'College and Department Performance', 'ter-faculty': 'Faculty Records', 'ter-manage': 'Teaching Efficiency Rating Manage Data', admin: 'Survey Manage Data', users: 'Manage Users', licensure: 'Licensure Dashboard', 'licensure-topnotchers': 'Topnotchers', 'licensure-manage': 'Manage Data', dpcr: 'DPCR Records', kpi: 'University KPI Dashboard', 'kpi-manage': 'Manage University KPI Data', finance: 'Financial Performance', 'finance-findings': 'Budget Findings', 'finance-annexes': 'Budget Line Items', publications: 'Scopus-Indexed Publications', 'publications-dashboard': 'Publications Summary Dashboard', 'publications-manage': 'Manage Publication Data', 'publications-unpublished': 'Unpublished Publications', 'publication-rankings': 'Department Rankings', 'faculty-rankings': 'Faculty Rankings', 'annual-report': 'Annual Reports', account: 'My account', 'change-history': 'Change History' };
+    const mobilePageNames = { infrastructure: 'Infrastructure Projects', 'infrastructure-manage': 'Manage Infrastructure Data', 'finance-manage': 'Manage Financial Data', home: 'Home', dashboard: 'Survey Dashboard', evaluate: 'Evaluate an Office', quality: 'Service Quality', reports: 'Reports', ter: 'Teaching Efficiency Rating Summary Dashboard', 'ter-performance': 'College and Department Performance', 'ter-faculty': 'Faculty Records', 'ter-manage': 'Teaching Efficiency Rating Manage Data', admin: 'Survey Manage Data', users: 'Manage Users', licensure: 'Licensure Dashboard', 'licensure-topnotchers': 'Topnotchers', 'licensure-manage': 'Manage Data', dpcr: 'DPCR Records', kpi: 'University KPI Dashboard', 'kpi-manage': 'Manage University KPI Data', finance: 'Financial Performance', 'finance-findings': 'Budget Findings', 'finance-annexes': 'Budget Line Items', publications: 'Scopus-Indexed Publications', 'publications-dashboard': 'Publications Summary Dashboard', 'publications-manage': 'Manage Publication Data', 'publications-unpublished': 'Unpublished Publications', 'publication-rankings': 'Department Rankings', 'faculty-rankings': 'Faculty Rankings', 'annual-report': 'Annual Reports', account: 'My account', 'change-history': 'Change History' };
     const sectionNav = document.getElementById('sectionNav');
     const sectionLinks = document.getElementById('sectionLinks');
     const sectionMore = document.getElementById('sectionMore');
@@ -386,7 +386,7 @@
     const homeTemplate = document.getElementById('homeTemplate');
     const authTemplate = document.getElementById('authTemplate');
     const viewerDestinations = new Map([
-      ['admin', 'dashboard'], ['ter-manage', 'ter-faculty'], ['licensure-manage', 'licensure'],
+      ['admin', 'dashboard'], ['ter-manage', 'ter-faculty'], ['licensure-manage', 'licensure'], ['finance-manage', 'finance'],
       ['kpi-manage', 'kpi'], ['dpcr-trash', 'dpcr'], ['infrastructure-manage', 'infrastructure'], ['publications-manage', 'publications']
     ]);
     let routeGeneration = 0;

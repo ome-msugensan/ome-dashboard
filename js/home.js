@@ -174,10 +174,12 @@
       for (const key of ['surveys', 'ter', 'kpi', 'licensure', 'publications']) {
         if (live[key]) Object.assign(data[key], live[key]);
       }
-      const source = window.OMEFinanceFigures;
+      const changes = live.finance?.years;
+      const changed = changes && Object.keys(changes).length > 0;
+      const source = window.OMEFinanceFigures && (changed ? window.OMEFinanceFigures.withSaved(changes) : window.OMEFinanceFigures);
       if (source) Object.assign(data.finance, {
         headline: 'Annual Allotment Release Rates',
-        coverage: 'Fiscal years 2020–2025 · 2026 through July',
+        coverage: changed ? `Fiscal years ${source.years[0]}–${source.years[source.years.length - 1]}` : 'Fiscal years 2020–2025 · 2026 through July',
         series: source.years.map((year, i) => ({ label: String(year), value: +(source.release.allot[i] / source.release.approp[i] * 100).toFixed(1) }))
       });
     }

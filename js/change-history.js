@@ -3,7 +3,7 @@
   const O = window.OME;
   const modules = {
     homepage: 'Homepage', surveys: 'Client Satisfaction Survey', 'teaching-efficiency': 'Teaching Efficiency Rating',
-    'university-kpi': 'University KPI Monitoring', infrastructure: 'Infrastructure Projects', publications: 'Publications',
+    'university-kpi': 'University KPI Monitoring', infrastructure: 'Infrastructure Projects', finance: 'Financial Performance', publications: 'Publications',
     directory: 'Organization Directory', 'annual-reports': 'Annual Reports'
   };
   const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Manila' });
