@@ -50,7 +50,7 @@
 
   scriptRevisions['kpi.js'] = '20261215-kpi-office-display';
   scriptRevisions['licensure.js'] = '20261215-examination-names';
-  scriptRevisions['dpcr.js'] = '20261216-dpcr-trash-page';
+  scriptRevisions['dpcr.js'] = '20261216-dpcr-symbols';
   function loadScript(file) {
     if (!scripts.has(file)) {
       const script = document.createElement('script');

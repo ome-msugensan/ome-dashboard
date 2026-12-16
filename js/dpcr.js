@@ -5,7 +5,7 @@
   let records=[],canEdit=false,rootEl=null,draft=null,currentId=0,busy=false,dirty=false;
   const filters={office:'',period:'',search:''};
   const periodKey=r=>JSON.stringify([r.period_start||'',r.period_end||'']);
-  const periodLabel=r=>[r.period_start,r.period_end].filter(Boolean).join(' â€“ ');
+  const periodLabel=r=>[r.period_start,r.period_end].filter(Boolean).join(' – ');
   const fields=[
     ['office','Office / Division','text',true],['ratee','Name in Commitment Statement','text'],
     ['ratee_signature','Ratee Name and Credentials','text'],['supervisor','Immediate Supervisor','text'],
@@ -14,7 +14,7 @@
     ['discussed_date','Discussed Date','text'],['assessed_date','Assessed Date','text'],['final_date','Final Rating Date','text']
   ];
   function empty() {return Object.fromEntries([...fields.map(([key])=>[key,'']),['comments',''],['average_rating',''],['final_average_rating',''],['rows',[{}]]]);}
-  function head(title,description) {return '<div class="section-head kpi-page-head"><div><span class="kpi-head-eyebrow">Office of Monitoring and Evaluation Â· University KPI Monitoring</span><h2>'+title+'</h2><p class="muted">'+description+'</p></div></div>';}
+  function head(title,description) {return '<div class="section-head kpi-page-head"><div><span class="kpi-head-eyebrow">Office of Monitoring and Evaluation · University KPI Monitoring</span><h2>'+title+'</h2><p class="muted">'+description+'</p></div></div>';}
   async function request(action,body) {
     const response=await fetch('dpcr_api.php?action='+action,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,cache:'no-store'});
     let value;try{value=await response.json()}catch(_){throw Error(body?'The server did not confirm the save. Check the records before retrying.':'Could not load DPCR records.')}
@@ -43,14 +43,14 @@
     if(filters.office&&!offices.includes(filters.office))offices.push(filters.office);
     offices.forEach(value=>officeSelect.add(new Option(value,value)));
     const periods=new Map(records.map(r=>[periodKey(r),periodLabel(r)]).filter(([,label])=>label));
-    if(filters.period&&!periods.has(filters.period)){try{periods.set(filters.period,JSON.parse(filters.period).join(' â€“ '));}catch(_){filters.period='';}}
+    if(filters.period&&!periods.has(filters.period)){try{periods.set(filters.period,JSON.parse(filters.period).join(' – '));}catch(_){filters.period='';}}
     [...periods.entries()].sort((a,b)=>a[1].localeCompare(b[1])).forEach(([value,label])=>periodSelect.add(new Option(label,value)));
     officeSelect.value=filters.office;periodSelect.value=filters.period;search.value=filters.search;
     const draw=()=>{filters.office=officeSelect.value;filters.period=periodSelect.value;filters.search=search.value;const query=filters.search.trim().toLocaleLowerCase();
       const matches=records.filter(r=>(!filters.office||r.office===filters.office)&&(!filters.period||periodKey(r)===filters.period)&&[r.office,r.period_start,r.period_end,r.ratee].some(x=>String(x||'').toLocaleLowerCase().includes(query)));
       rootEl.querySelector('#dpcr-results-count').textContent=matches.length+' of '+records.length+' '+(records.length===1?'record':'records');
       rootEl.querySelector('#dpcr-records').innerHTML=matches.length?'<div class="dpcr-table-wrap"><table class="dpcr-table"><colgroup><col class="dpcr-col-office"><col class="dpcr-col-period"><col class="dpcr-col-ratee"><col class="dpcr-col-action"></colgroup><thead><tr><th scope="col">Office / Division</th><th scope="col">Reporting Period</th><th scope="col">Ratee</th><th scope="col">Action</th></tr></thead><tbody>'+
-        matches.map(r=>'<tr><th scope="row">'+esc(r.office)+'</th><td data-label="Reporting Period"><span>'+esc(r.period_start)+' â€“ '+esc(r.period_end)+'</span></td><td data-label="Ratee"><span>'+esc(r.ratee||'â€”')+'</span></td><td class="dpcr-action-cell"><div class="dpcr-record-actions"><button type="button" class="btn subtle dpcr-open" data-id="'+Number(r.id)+'" aria-label="'+(canEdit?'Open and edit ':'View ')+esc(r.office)+', '+esc(r.period_start)+' to '+esc(r.period_end)+'">'+(canEdit?'Open Record':'View Record')+'</button>'+(canEdit?'<button type="button" class="btn subtle dpcr-delete" data-id="'+Number(r.id)+'" aria-label="Delete '+esc(r.office)+', '+esc(r.period_start)+' to '+esc(r.period_end)+'">Delete</button>':'')+'</div></td></tr>').join('')+'</tbody></table></div>':'<div class="dpcr-empty"><strong>'+(records.length?'No records found':'No DPCR records yet')+'</strong><p>'+(records.length?'Try different filters or clear your search.':(canEdit?'Add a record or import a Word file to get started.':'Records will appear here when they are available.'))+'</p></div>';
+        matches.map(r=>'<tr><th scope="row">'+esc(r.office)+'</th><td data-label="Reporting Period"><span>'+esc(r.period_start)+' – '+esc(r.period_end)+'</span></td><td data-label="Ratee"><span>'+esc(r.ratee||'—')+'</span></td><td class="dpcr-action-cell"><div class="dpcr-record-actions"><button type="button" class="btn subtle dpcr-open" data-id="'+Number(r.id)+'" aria-label="'+(canEdit?'Open and edit ':'View ')+esc(r.office)+', '+esc(r.period_start)+' to '+esc(r.period_end)+'">'+(canEdit?'Open Record':'View Record')+'</button>'+(canEdit?'<button type="button" class="btn subtle dpcr-delete" data-id="'+Number(r.id)+'" aria-label="Delete '+esc(r.office)+', '+esc(r.period_start)+' to '+esc(r.period_end)+'">Delete</button>':'')+'</div></td></tr>').join('')+'</tbody></table></div>':'<div class="dpcr-empty"><strong>'+(records.length?'No records found':'No DPCR records yet')+'</strong><p>'+(records.length?'Try different filters or clear your search.':(canEdit?'Add a record or import a Word file to get started.':'Records will appear here when they are available.'))+'</p></div>';
       rootEl.querySelectorAll('.dpcr-open').forEach(button=>button.onclick=async()=>{button.disabled=true;try{const result=await request('get&id='+encodeURIComponent(button.dataset.id));currentId=Number(result.id);draft=result.record;editor(false);}catch(e){status(e.message,true);button.disabled=false;}});
       rootEl.querySelectorAll('.dpcr-delete').forEach(button=>button.onclick=async()=>{const id=Number(button.dataset.id),record=records.find(r=>Number(r.id)===id);if(!record||!confirm('Move the DPCR for '+record.office+' ('+periodLabel(record)+') to Recently Deleted?'))return;button.disabled=true;try{await request('delete',{id});records=records.filter(r=>Number(r.id)!==id);draw();status('DPCR record moved to Recently Deleted.');search.focus();}catch(e){status(e.message,true);button.disabled=false;}});
     };
@@ -60,7 +60,7 @@
     rootEl.querySelector('#dpcr-add').onclick=()=>{draft=empty();editor(false);};
     const file=rootEl.querySelector('#dpcr-file');
     rootEl.querySelector('#dpcr-import').onclick=()=>file.click();
-    file.onchange=async()=>{const selected=file.files[0];if(!selected)return;try{status('Reading Word documentâ€¦');await loadWord();draft=Object.assign(empty(),await OME_DPCR_WORD.read(selected));currentId=0;editor(true);}catch(e){status(e.message,true);}finally{file.value='';}};
+    file.onchange=async()=>{const selected=file.files[0];if(!selected)return;try{status('Reading Word document…');await loadWord();draft=Object.assign(empty(),await OME_DPCR_WORD.read(selected));currentId=0;editor(true);}catch(e){status(e.message,true);}finally{file.value='';}};
   }
   function editor(imported) {
     const readOnly=!canEdit;
@@ -133,7 +133,7 @@
     }
     await load();
   };
-  O.views.dpcr=async root=>{rootEl=root;root.innerHTML='<div class="card" role="status">Loading DPCR recordsâ€¦</div>';
+  O.views.dpcr=async root=>{rootEl=root;root.innerHTML='<div class="card" role="status">Loading DPCR records…</div>';
     try{await refresh();if(root===document.getElementById('view')&&location.hash.split('?')[0]==='#/dpcr')list();}
     catch(e){root.innerHTML=head('DPCR Records','')+'<div class="card" role="alert">'+esc(e.message)+'</div>';}};
 })();
