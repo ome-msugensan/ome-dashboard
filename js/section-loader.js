@@ -11,7 +11,7 @@
     { routes: ['kpi', 'kpi-manage'], styles: ['kpi'], files: ['kpi.js'] },
     { routes: ['dpcr','dpcr-trash'], styles: ['kpi','dpcr'], files: ['dpcr.js'] },
     { routes: ['finance', 'finance-findings', 'finance-annexes'], chartRoutes: ['finance'], styles: ['finance'], files: ['finance.js'] },
-    { routes: ['infrastructure', 'infrastructure-manage'], styles: ['infrastructure'], files: ['infrastructure.js'] },
+    { routes: ['infrastructure', 'infrastructure-manage'], styles: ['infrastructure', 'infrastructure-gallery'], files: ['infrastructure-gallery.js', 'infrastructure.js'] },
     { routes: ['publications', 'publications-dashboard', 'publications-manage', 'publications-unpublished', 'publication-rankings', 'faculty-rankings'], styles: ['kpi', 'publications'], files: ['scopus-review.js', 'publications.js'] },
     { routes: ['annual-report'], styles: ['kpi', 'annual-report', 'annual-reader'], files: ['annual-reader.js', 'annual-report.js'] },
     { routes: ['account', 'users'], files: ['users.js'] },
@@ -41,7 +41,7 @@
     scriptRevisions[file] = '20261124-title-case';
   }
 
-  scriptRevisions['infrastructure.js'] = '20261124-target-actual';
+  scriptRevisions['infrastructure.js'] = scriptRevisions['infrastructure-gallery.js'] = '20261216-gallery';
 
   scriptRevisions['scopus-review.js'] = scriptRevisions['publications.js'] = '20261206-csv-only';
 

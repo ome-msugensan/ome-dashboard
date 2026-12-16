@@ -173,6 +173,7 @@
         ${editable?'<div class="ome-filter-actions"><button class="btn primary" type="button" data-new>Add project record</button><button class="btn ghost" type="button" data-trash>Recently Deleted</button></div>':''}</div>
         ${OMEUI.context(`${rows.length} project record${rows.length === 1 ? '' : 's'}`, [quarterLabel(selected)])}
         <p class="infra-notice" role="status">${esc(notice)}</p>
+        ${manage?'':'<section class="card infra-panel ipg" data-gallery hidden></section>'}
         ${rows.length&&!manage?overview(rows):''}
         <section class="card infra-panel"><div class="infra-record-heading"><div><h3>Quarterly Project Records</h3>
         ${rows.length?'<p class="muted">Open a project for its schedule, spending, and remarks.</p>':''}</div>
@@ -180,6 +181,7 @@
         ${rows.length?`<div class="infra-record-columns"><span class="infra-column-label">Project</span><span class="infra-column-label">Endorsement</span>
         ${Object.keys(progressTerms).map(metricHelp).join('')}</div>${rows.map(r=>projectRecord(r,editable)).join('')}`:'<p>No project records are available.</p>'}</section>
         <p class="muted small">Initial 2026 Q2 and Q3 records are also available in <a href="https://erpmes.rdc12.ph/form2agency" target="_blank" rel="noopener">RPMES Form 2</a>.</p>`;
+      if(!manage)window.OMEInfraGallery.mount(section.querySelector('[data-gallery]'),rows);
       section.querySelectorAll('.infra-help').forEach(help=>{
         const button=help.querySelector('button');
         const reset=()=>help.removeAttribute('data-dismissed');
