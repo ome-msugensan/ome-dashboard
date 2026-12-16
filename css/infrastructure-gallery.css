@@ -1,5 +1,5 @@
 /* Project Gallery on the Infrastructure dashboard. */
-.ipg { overflow-x: clip; }
+.ipg:has(.ipg-board) { overflow-x: clip; }
 .ipg [hidden] { display: none !important; }
 .ipg :is(h4, h5, p) { margin: 0; }
 .ipg-muted { color: var(--muted); font-size: .85rem; }
@@ -34,18 +34,39 @@
 .ipg .ipg-title h4:focus { outline: none; }
 .ipg-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .ipg .btn { min-height: 44px; }
-.ipg-columns { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; }
-.ipg-media { display: flex; flex: 999 1 480px; flex-direction: column; gap: 10px; min-width: 0; }
-.ipg-render { display: block; width: 100%; aspect-ratio: 16 / 10; border-radius: 14px; object-fit: cover; background: #f8f1f6; }
-.ipg-plan { aspect-ratio: 16 / 10; margin-bottom: 10px; overflow: auto; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+/* The picture reaches past the page column to nearly the full screen width. */
+.ipg-wide { --wide: min(calc(100vw - 48px), 1800px); width: var(--wide); margin-left: calc(50% - var(--wide) / 2); container-type: inline-size; }
+.ipg-stage { position: relative; height: clamp(600px, 56.25cqw, max(600px, calc(100vh - 110px))); overflow: hidden; border-radius: 22px; background: #f4eef2; box-shadow: 0 10px 30px rgba(46, 10, 36, .14); }
+.ipg-picture, .ipg-pane, .ipg-plan { position: absolute; inset: 0; }
+.ipg-render { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ipg-plan { overflow: auto; background: #fff; }
 .ipg-plan img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .ipg-plan.ipg-magnified img { width: 240%; max-width: none; height: auto; }
-.ipg-facts { display: flex; flex: 1 1 280px; flex-direction: column; gap: 14px; box-sizing: border-box; min-width: 0; padding: 20px; border-radius: 14px; background: #faf4f8; }
+.ipg-card { position: absolute; z-index: 1; display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; width: 290px; padding: 16px 18px; border-radius: 18px; background: rgba(255, 255, 255, .86); box-shadow: 0 14px 34px rgba(46, 10, 36, .2); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); transition: transform .45s cubic-bezier(.22, .9, .3, 1), opacity .45s; }
+.ipg-card.ipg-aside { opacity: .7; }
+.ipg-stage.ipg-reading .ipg-card { display: none; }
+.ipg-card-top-left { top: 16px; left: 16px; }
+.ipg-card-top-right { top: 16px; right: 16px; width: 330px; }
+.ipg-card-bottom-left { bottom: 16px; left: 16px; }
+.ipg-card-bottom-right { right: 16px; bottom: 16px; }
+.ipg-card dl { font-size: .9rem; }
+.ipg-remarks { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.ipg-big { display: block; color: var(--brand-dark); font-size: 1.6rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ipg-money-row { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: .85rem; }
+.ipg-money-row strong { font-variant-numeric: tabular-nums; }
+.ipg-money-row .ipg-bar { grid-column: 1 / -1; height: 8px; border-radius: 4px; }
+.ipg-use { display: flex; gap: 18px; }
+.ipg-dock { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; }
+.ipg-thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
+.ipg .ipg-thumbs button { width: 80px; margin: 0; padding: 0; overflow: hidden; border: 3px solid transparent; border-radius: 10px; background: none; cursor: pointer; opacity: .7; }
+.ipg .ipg-thumbs button[aria-pressed="true"] { border-color: var(--brand); opacity: 1; }
+.ipg-thumbs img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.ipg .ipg-hint { margin-top: 8px; text-align: center; }
 .ipg h5 { color: var(--brand-dark); font-size: 1rem; }
 .ipg-ring { display: flex; align-items: center; gap: 16px; }
 .ipg-ring svg { flex: none; }
 .ipg-ring circle { fill: none; stroke-width: 14; }
-.ipg-ring text { fill: var(--brand-dark); font-size: 19px; font-weight: 700; }
+.ipg-ring text { fill: var(--brand-dark); font-size: 24px; font-weight: 700; }
 .ipg-ring-back { stroke: #eadbe6; }
 .ipg-ring-done { stroke: #1f6b45; }
 .ipg-ring-ahead { stroke: #1d4e89; }
@@ -54,14 +75,19 @@
 .ipg dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: .85rem; }
 .ipg dt { color: var(--muted); }
 .ipg dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; font-weight: 600; }
-.ipg-money { display: flex; flex-direction: column; gap: 10px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; }
-.ipg-money-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; font-size: .9rem; }
-.ipg-money-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
-.ipg-money-row > span:first-child { flex: 0 0 115px; }
-.ipg-money-row .ipg-bar { flex: 1 1 180px; height: 13px; border-radius: 7px; }
-.ipg-money-row strong { flex: 0 0 140px; font-size: .85rem; text-align: right; font-variant-numeric: tabular-nums; }
+/* Narrow screens: the picture first, then the cards in a column. */
+@container (max-width: 760px) {
+  .ipg-stage { display: flex; height: auto; flex-direction: column; gap: 12px; overflow: visible; background: none; box-shadow: none; }
+  .ipg-picture { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 14px; }
+  .ipg-card { position: static; width: auto; border: 1px solid var(--line); box-shadow: none; transform: none !important; opacity: 1 !important; }
+  .ipg-stage.ipg-reading .ipg-card { display: flex; }
+  .ipg-still, .ipg-hint { display: none !important; }
+}
+@media (hover: none) {
+  .ipg-still, .ipg-hint { display: none !important; }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .ipg-board, .ipg .ipg-tile { transition: none; }
+  .ipg-board, .ipg .ipg-tile, .ipg-card { transition: none; }
   .ipg-detail { animation: none; }
 }

@@ -60,13 +60,42 @@
       box.setSelectionRange(at, at);
     };
     root.querySelector('#fin-add').onclick = () => editor(root, null);
-    root.querySelector('#fin-backup').onclick = () => {
-      const years = Object.fromEntries(F.data().map(d => [d.year, d.content]));
-      O.downloadText('ome-finance-backup-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({ format: 'ome-finance-backup-v1', exported_at: new Date().toISOString(), years }, null, 2), 'application/json');
+    root.querySelector('#fin-backup').onclick = async event => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try { await exportExcel(); }
+      catch (error) { notify(error.message || 'Could not create the Excel file. Please try again.', true); render(root); return; }
+      button.disabled = false;
     };
     root.querySelectorAll('.fin-view').forEach(button => button.onclick = () => viewer(Number(button.dataset.year)));
     root.querySelectorAll('.fin-edit').forEach(button => button.onclick = () => editor(root, Number(button.dataset.year)));
     root.querySelectorAll('.fin-remove').forEach(button => button.onclick = () => remove(root, Number(button.dataset.year)));
+  }
+
+  const loadScript = src => new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = new URL(src, document.baseURI).href;
+    script.onload = resolve;
+    script.onerror = () => { script.remove(); reject(new Error('The Excel export files could not be loaded. Check the uploaded website files.')); };
+    document.head.append(script);
+  });
+
+  async function exportExcel() {
+    if (!window.JSZip) await loadScript('vendor/jszip/jszip.min.js');
+    if (!window.FinanceExcel) await loadScript('js/finance-excel.js?v=1');
+    const data = F.data();
+    const summary = data.map(d => [d.year, d.content.asOf, d.gaa.ps, d.gaa.mooe, d.gaa.co, d.gaa.ps + d.gaa.mooe + d.gaa.co,
+      d.approp, d.allot, d.approp ? d.allot / d.approp * 100 : null, d.oblig, d.disb, d.unreleased, d.unobligated, d.unpaid, d.content.driver]);
+    const lines = data.flatMap(d => d.content.lines.map(([category, item, ps, mooe, co]) => [d.year, category, item, ps, mooe, co, ps + mooe + co]));
+    const execution = data.flatMap(d => d.rows.map(row => [d.year, row.cls, ...FIELDS.map(([key]) => row[key])]));
+    const scope = `FY ${data[0].year}–${data[data.length - 1].year} · Amounts in Philippine pesos · Exported ${new Date().toISOString().slice(0, 10)}`;
+    const blob = await window.FinanceExcel.create({ scope, summary, lines, execution });
+    const link = document.createElement('a'), url = URL.createObjectURL(blob);
+    link.href = url;
+    link.download = `ome-financial-performance-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    document.body.append(link);
+    link.click();
+    setTimeout(() => { link.remove(); URL.revokeObjectURL(url); }, 60000);
   }
 
   function notify(message, error = false) { state.notice = message; state.error = error; }
