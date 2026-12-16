@@ -1,0 +1,20 @@
+-- Optional setup if the hosting database user cannot create the table automatically.
+CREATE TABLE IF NOT EXISTS ome_dpcr_records (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  office VARCHAR(255) NOT NULL,
+  period_start VARCHAR(255) NOT NULL,
+  period_end VARCHAR(255) NOT NULL,
+  ratee VARCHAR(255) NOT NULL,
+  payload MEDIUMTEXT NOT NULL,
+  updated_by INT UNSIGNED NOT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY dpcr_office_idx (office(100))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ome_dpcr_trash (
+  id INT UNSIGNED NOT NULL PRIMARY KEY,
+  office VARCHAR(255) NOT NULL, period_start VARCHAR(255) NOT NULL, period_end VARCHAR(255) NOT NULL,
+  ratee VARCHAR(255) NOT NULL, payload MEDIUMTEXT NOT NULL, updated_by INT UNSIGNED NOT NULL,
+  updated_at TIMESTAMP NOT NULL, deleted_by INT UNSIGNED NOT NULL,
+  deleted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

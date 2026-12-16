@@ -9,6 +9,7 @@
     { routes: ['admin'], survey: 'admin', files: ['admin.js'] },
     { routes: ['licensure', 'licensure-topnotchers', 'licensure-manage'], chartRoutes: ['licensure'], files: ['licensure.js'] },
     { routes: ['kpi', 'kpi-manage'], styles: ['kpi'], files: ['kpi.js'] },
+    { routes: ['dpcr','dpcr-trash'], styles: ['kpi','dpcr'], files: ['dpcr.js'] },
     { routes: ['finance', 'finance-findings', 'finance-annexes'], chartRoutes: ['finance'], styles: ['finance'], files: ['finance.js'] },
     { routes: ['infrastructure', 'infrastructure-manage'], styles: ['infrastructure'], files: ['infrastructure.js'] },
     { routes: ['publications', 'publications-dashboard', 'publications-manage', 'publications-unpublished', 'publication-rankings', 'faculty-rankings'], styles: ['kpi', 'publications'], files: ['scopus-review.js', 'publications.js'] },
@@ -47,6 +48,9 @@
   scriptRevisions['directory-settings.js'] = '20261124-centered-affiliations';
   scriptRevisions['reports.js'] = '20261126-report-narrative';
 
+  scriptRevisions['kpi.js'] = '20261215-kpi-office-display';
+  scriptRevisions['licensure.js'] = '20261215-examination-names';
+  scriptRevisions['dpcr.js'] = '20261216-dpcr-trash-page';
   function loadScript(file) {
     if (!scripts.has(file)) {
       const script = document.createElement('script');

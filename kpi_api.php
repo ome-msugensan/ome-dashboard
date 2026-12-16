@@ -19,6 +19,70 @@ function kpi_send(int $status, array $data): void {
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
     exit;
 }
+function kpi_offices(PDO $db): array {
+    $form = json_decode(file_get_contents(__DIR__ . '/private/form.json'), true);
+    $names = [];
+    foreach ($form['form']['structure'] ?? [] as $entry) {
+        $names[] = $entry['office'];
+        foreach ($entry['units'] as $unit) {
+            $names[] = $unit . ' — ' . $entry['office'];
+        }
+    }
+    try {
+        $directory = $db->query("SELECT name FROM ome_colleges WHERE active = 1
+            UNION SELECT CONCAT(d.name, ' — ', c.name) FROM ome_departments d
+            JOIN ome_colleges c ON c.id = d.college_id WHERE c.active = 1 AND d.active = 1");
+        $names = array_merge($names, $directory->fetchAll(PDO::FETCH_COLUMN));
+    } catch (PDOException $e) {
+        if ($e->getCode() !== '42S02') throw $e;
+    }
+    sort($names, SORT_NATURAL | SORT_FLAG_CASE);
+    return array_values(array_unique($names));
+}
+
+function kpi_has_column(PDO $db, string $table, string $column): bool {
+    // Table names are internal constants at every call site.
+    $query = $db->prepare("SHOW COLUMNS FROM $table WHERE Field = ?");
+    $query->execute([$column]);
+    return (bool) $query->fetch();
+}
+
+function kpi_clean_offices(mixed $value): array {
+    if (!is_array($value) || !array_is_list($value)) kpi_fail(400, 'Choose a list of data source offices');
+    $offices = [];
+    $seen = [];
+    foreach ($value as $office) {
+        $office = trim(preg_replace('/\s+/u', ' ', kpi_text($office, 600)));
+        if ($office === '') continue;
+        $key = function_exists('mb_strtolower') ? mb_strtolower($office, 'UTF-8') : strtolower($office);
+        if (isset($seen[$key])) continue;
+        $seen[$key] = true;
+        $offices[] = $office;
+    }
+    return $offices;
+}
+
+function kpi_resolve_offices(array $indicator, array $previous = []): array {
+    if ($indicator['source_offices'] !== null) {
+        $offices = json_decode($indicator['source_offices'], true);
+        if (!is_array($offices) || !array_is_list($offices)) kpi_fail(503, 'Saved KPI office assignments could not be read');
+        return kpi_clean_offices($offices);
+    }
+    // An explicitly cleared single-office assignment takes precedence over yearly history.
+    if ($indicator['source_office'] !== null) return kpi_clean_offices([$indicator['source_office']]);
+    return kpi_clean_offices($previous);
+}
+
+function kpi_install_offices_column(PDO $db): void {
+    if (kpi_has_column($db, 'university_kpi_indicators', 'source_offices')) return;
+    // NULL defers to earlier assignments. A JSON empty list explicitly clears all offices.
+    try {
+        $db->exec('ALTER TABLE university_kpi_indicators ADD COLUMN source_offices TEXT NULL');
+    } catch (PDOException $e) {
+        if (($e->errorInfo[1] ?? 0) !== 1060) kpi_fail(503, 'Could not add the KPI offices field. Check database ALTER permission.');
+    }
+}
+
 function kpi_body(): array {
     if (!str_starts_with(strtolower($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json')) kpi_fail(415, 'JSON body required');
     if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 30000) kpi_fail(413, 'Request too large');
@@ -59,13 +123,28 @@ try {
 
     if ($method === 'GET' && $action === 'data') {
         $directions = $db->query('SELECT direction_id, direction_number, title FROM university_kpi_directions ORDER BY direction_number')->fetchAll();
-        $indicators = $db->query('SELECT indicator_id, direction_id, indicator_name, baseline_2025, baseline_note, remarks, sort_order, updated_at, target_2026, actual_2026, actual_as_of, target_2027, target_2028, target_2029, target_2030 FROM university_kpi_indicators ORDER BY direction_id, sort_order, indicator_id')->fetchAll();
-        $years = $db->query('SELECT indicator_id, report_year, target_value, actual_value, actual_as_of, year_note, updated_at FROM university_kpi_yearly ORDER BY report_year, indicator_id')->fetchAll();
+        $indicatorOfficeField = kpi_has_column($db, 'university_kpi_indicators', 'source_office') ? 'source_office' : 'NULL AS source_office';
+        $officesField = kpi_has_column($db, 'university_kpi_indicators', 'source_offices') ? 'source_offices' : 'NULL AS source_offices';
+        $indicators = $db->query('SELECT indicator_id, direction_id, ' . $indicatorOfficeField . ', ' . $officesField . ', indicator_name, baseline_2025, baseline_note, remarks, sort_order, updated_at, target_2026, actual_2026, actual_as_of, target_2027, target_2028, target_2029, target_2030 FROM university_kpi_indicators ORDER BY direction_id, sort_order, indicator_id')->fetchAll();
+        $officeField = kpi_has_column($db, 'university_kpi_yearly', 'source_office') ? 'source_office' : "'' AS source_office";
+        $years = $db->query('SELECT indicator_id, report_year, ' . $officeField . ', target_value, actual_value, actual_as_of, year_note, updated_at FROM university_kpi_yearly ORDER BY report_year, indicator_id')->fetchAll();
         // Keep source targets visible if the annual table was created before its copy statements ran.
         // An existing annual row, even one intentionally cleared, always takes precedence.
         $existingYears = [];
-        foreach ($years as $row) $existingYears[$row['indicator_id'] . ':' . $row['report_year']] = true;
+        $legacyOffices = [];
+        foreach ($years as &$row) {
+            $existingYears[$row['indicator_id'] . ':' . $row['report_year']] = true;
+            $office = trim((string) $row['source_office']);
+            if ($office !== '') $legacyOffices[$row['indicator_id']][$office] = true;
+            unset($row['source_office']);
+        }
+        unset($row);
         foreach ($indicators as &$indicator) {
+            $previous = array_keys($legacyOffices[$indicator['indicator_id']] ?? []);
+            $indicator['source_offices'] = kpi_resolve_offices($indicator, $previous);
+            // Keep older cached dashboards readable while the new editor uses the list.
+            $indicator['source_office'] = $indicator['source_offices'][0] ?? '';
+            $indicator['source_office_conflicts'] = [];
             foreach (range(2026, 2030) as $year) {
                 $key = $indicator['indicator_id'] . ':' . $year;
                 if (!isset($existingYears[$key])) {
@@ -84,7 +163,17 @@ try {
             unset($indicator['actual_2026'], $indicator['actual_as_of']);
         }
         unset($indicator);
-        kpi_send(200, ['directions' => $directions, 'indicators' => $indicators, 'years' => $years, 'canEdit' => $user['role'] === 'admin']);
+        $offices = kpi_offices($db);
+        $officeDomains = [];
+        foreach ($offices as $name) {
+            if (str_contains($name, ' — ')) {
+                [, $domain] = explode(' — ', $name, 2);
+                $officeDomains[$domain] = true;
+            } else {
+                $officeDomains[$name] = true;
+            }
+        }
+        kpi_send(200, ['directions' => $directions, 'indicators' => $indicators, 'years' => $years, 'offices' => $user['role'] === 'admin' ? $offices : [], 'office_domains' => array_keys($officeDomains), 'canEdit' => $user['role'] === 'admin']);
     }
     if ($method !== 'POST') kpi_fail(404, 'KPI route not found');
     if (($_SERVER['HTTP_ORIGIN'] ?? '') !== rtrim((string) ($config['app_origin'] ?? ''), '/')) kpi_fail(403, 'Request origin is not allowed');
@@ -120,13 +209,38 @@ try {
         foreach ($fields as $field => $max) $values[$field] = kpi_text($input[$field] ?? '', $max);
         if ($values['indicator_name'] === '') kpi_fail(400, 'Enter a KPI name');
         $sortOrder = kpi_id($input['sort_order'] ?? 0);
-        $columns = array_keys($fields);
+        $legacyOffice = null;
+        if (array_key_exists('source_offices', $input) || array_key_exists('source_office', $input)) {
+            $offices = array_key_exists('source_offices', $input)
+                ? kpi_clean_offices($input['source_offices'])
+                : kpi_clean_offices([$legacyOffice = kpi_text($input['source_office'], 600)]);
+            $values['source_offices'] = json_encode($offices, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            // DDL must run before the transaction because MySQL commits it implicitly.
+            kpi_install_offices_column($db);
+        }
+        $columns = array_keys($values);
         $db->beginTransaction();
         $operation = $id ? 'edit-indicator' : 'add-indicator';
         if ($id > 0) {
-            $q = $db->prepare('SELECT 1 FROM university_kpi_indicators WHERE indicator_id = ?');
+            $legacyField = kpi_has_column($db, 'university_kpi_indicators', 'source_office') ? 'source_office' : 'NULL AS source_office';
+            $select = $legacyOffice === null ? 'indicator_id' : 'indicator_id, source_offices, ' . $legacyField;
+            $q = $db->prepare("SELECT $select FROM university_kpi_indicators WHERE indicator_id = ? FOR UPDATE");
             $q->execute([$id]);
-            if (!$q->fetchColumn()) kpi_fail(404, 'KPI record not found');
+            $current = $q->fetch();
+            if (!$current) kpi_fail(404, 'KPI record not found');
+            if ($legacyOffice !== null) {
+                $previous = [];
+                if (kpi_has_column($db, 'university_kpi_yearly', 'source_office')) {
+                    $q = $db->prepare('SELECT source_office FROM university_kpi_yearly WHERE indicator_id = ? ORDER BY report_year');
+                    $q->execute([$id]);
+                    $previous = $q->fetchAll(PDO::FETCH_COLUMN);
+                }
+                $currentOffices = kpi_resolve_offices($current, $previous);
+                if (count($currentOffices) > 1) {
+                    if (($offices[0] ?? '') !== $currentOffices[0]) kpi_fail(409, 'This KPI has multiple offices. Refresh the page to edit all assignments.');
+                    $values['source_offices'] = json_encode($currentOffices, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+                }
+            }
             $set = implode(', ', array_map(static fn($name) => "$name = ?", $columns));
             $q = $db->prepare("UPDATE university_kpi_indicators SET direction_id = ?, $set, sort_order = ?, updated_by = ? WHERE indicator_id = ?");
             $q->execute([$directionId, ...array_values($values), $sortOrder, (int) $user['id'], $id]);
