@@ -41,7 +41,7 @@
     scriptRevisions[file] = '20261124-title-case';
   }
 
-  scriptRevisions['infrastructure.js'] = scriptRevisions['infrastructure-gallery.js'] = '20261216-cards';
+  scriptRevisions['infrastructure.js'] = scriptRevisions['infrastructure-gallery.js'] = '20261217-image-zoom';
 
   scriptRevisions['scopus-review.js'] = scriptRevisions['publications.js'] = '20261206-csv-only';
 
@@ -51,8 +51,9 @@
   scriptRevisions['kpi.js'] = '20261215-kpi-office-display';
   scriptRevisions['licensure.js'] = '20261215-examination-names';
   scriptRevisions['dpcr.js'] = '20261216-dpcr-symbols';
+  scriptRevisions['users.js'] = '20261217-manage-users';
   scriptRevisions['finance.js'] = scriptRevisions['finance-manage.js'] = '20261216-excel';
-  scriptRevisions['change-history.js'] = '20261216-finance';
+  scriptRevisions['change-history.js'] = '20261217-account-history';
   function loadScript(file) {
     if (!scripts.has(file)) {
       const script = document.createElement('script');

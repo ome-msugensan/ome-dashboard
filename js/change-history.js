@@ -4,7 +4,7 @@
   const modules = {
     homepage: 'Homepage', surveys: 'Client Satisfaction Survey', 'teaching-efficiency': 'Teaching Efficiency Rating',
     'university-kpi': 'University KPI Monitoring', infrastructure: 'Infrastructure Projects', finance: 'Financial Performance', publications: 'Publications',
-    directory: 'Organization Directory', 'annual-reports': 'Annual Reports'
+    directory: 'Organization Directory', 'annual-reports': 'Annual Reports', accounts: 'Account Management'
   };
   const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Manila' });
   const displayAction = name => name.charAt(0).toUpperCase() + name.slice(1).replaceAll('-', ' ');
@@ -14,7 +14,7 @@
     const viewer = O.Store.user?.role === 'viewer';
     root.innerHTML = `<div class="section-head"><div><h2>Change History</h2><p class="muted">See when OME administrators changed records and settings.</p></div></div>
       <section class="card"><div class="btn-row"><label>Section <select data-history-module><option value="">All sections</option>
-      ${Object.entries(modules).map(([key, title]) => `<option value="${key}">${title}</option>`).join('')}</select></label>
+      ${Object.entries(modules).filter(([key]) => detailed || key !== 'accounts').map(([key, title]) => `<option value="${key}">${title}</option>`).join('')}</select></label>
       ${viewer ? '<a href="#/licensure">Open Licensure Dashboard</a><a href="#/infrastructure">Open Infrastructure Dashboard</a>' : '<a href="#/licensure-manage">Open Licensure Manage Data</a><a href="#/infrastructure-manage">Open Infrastructure Manage Data</a>'}</div>
       ${detailed ? '<p class="small muted">New changes appear here. Previous licensure changes are available in Licensure Manage Data.</p>' : ''}
       <p role="status" class="small muted" data-history-status></p><div data-history-list></div>

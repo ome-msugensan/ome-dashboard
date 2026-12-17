@@ -1,17 +1,26 @@
 .infra-trash-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .85rem 0; border-top: 1px solid var(--line); }
+.infra-upload { margin: 16px 0 4px; }
+.infra-uploaded-image { display:flex; align-items:center; gap:14px; padding:12px 0; border-top:1px solid var(--line); }
+.infra-uploaded-image img { width:88px; height:60px; object-fit:cover; border-radius:6px; }
+.infra-uploaded-image div { flex:1; min-width:0; }
+.infra-uploaded-image p { margin:4px 0 0; }
+.infra-image-dialog header p { margin:4px 0 0; }
 .infra-page .infra-controls, .infra-dialog header, .infra-dialog footer, .infra-actions {
   display:flex; align-items:center; flex-wrap:wrap; gap:12px;
 }
 .infra-controls { justify-content:space-between; }
-.infra-page .infra-controls .ome-filter-fields { grid-template-columns: minmax(0, 260px); }
+#view .infra-page .infra-controls { grid-template-columns:minmax(0,1fr) auto; align-items:end; }
+.infra-page .infra-controls .ome-filter-fields { grid-template-columns: repeat(3,minmax(0,1fr)); flex: 1 1 700px; }
 .infra-page label, .infra-dialog label { display:grid; gap:5px; font-weight:600; color:var(--brand-dark); }
-.infra-controls select, .infra-dialog :is(select,input,textarea) {
+.infra-controls :is(select,input), .infra-dialog :is(select,input,textarea) {
   box-sizing:border-box; width:100%; min-width:0; padding:10px 12px; border:1px solid #cfc5ce;
   border-radius:7px; background:white; color:#25202a; font:inherit; font-weight:400;
 }
 .infra-controls select { min-width:175px; }
 .infra-page .infra-notice:empty { display:none; }
 .infra-notice { color:var(--brand-dark); font-weight:600; }
+.infra-source-note { margin: 12px 0 0; color:var(--muted); font-size:.85rem; }
+.infra-source-note strong { color:var(--brand-dark); }
 .infra-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr)); gap:14px; margin:18px 0; }
 .infra-metrics .lic-summary-card { text-align:center; }
 .infra-metrics strong { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
@@ -139,6 +148,8 @@
   .infra-entry-metric { grid-row:3; }
 }
 @media(max-width:720px) {
+  #view .infra-page .infra-controls { grid-template-columns:1fr; }
+  .infra-page .infra-controls .ome-filter-fields { grid-template-columns:1fr; flex-basis:100%; }
   .infra-report { padding:10px; }
   .infra-detail-section { padding:14px; }
   .infra-chart-row { grid-template-columns:1fr; gap:10px; }

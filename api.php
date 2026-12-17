@@ -405,6 +405,43 @@ try {
         }
         send(201, ['ok' => true]);
     }
+    if ($method === 'POST' && in_array($action, ['update-user-access','delete-user'], true)) {
+        $actor = require_admin($db);
+        $input = body(3000);
+        $id = $input['id'] ?? null;
+        if (!is_int($id) || $id < 1) reject(400, 'Invalid account');
+        if ($id === (int)$actor['id']) reject(400, 'You cannot change your own access or delete your own account. Ask another administrator.');
+        $role = $input['role'] ?? null;
+        $category = $input['category'] ?? null;
+        if ($action === 'update-user-access' && (!in_array($role, ['admin','user','viewer'], true) || !in_array($category, ['ome_staff','faculty','staff','student'], true) || (($role === 'admin') !== ($category === 'ome_staff')))) reject(400, 'Administrators must be OME staff; other accounts must be faculty, staff, or student.');
+        if ($action === 'update-user-access' && $role === 'viewer') {
+            $roleColumn = $db->query("SHOW COLUMNS FROM ome_users LIKE 'role'")->fetch();
+            if (!$roleColumn || !str_contains((string)$roleColumn['Type'], "'viewer'")) reject(503, 'Viewer accounts are not enabled yet. Run db/auth_viewer_migration.sql in the OME database.');
+        }
+        $db->beginTransaction();
+        try {
+            if (!$db->query('SELECT id FROM ome_auth_setup_lock WHERE id = 1 FOR UPDATE')->fetch()) reject(503, 'The account safety lock is missing. Run db/auth_schema.sql in the OME database.');
+            $actorCheck = $db->prepare('SELECT role,active FROM ome_users WHERE id=? FOR UPDATE');$actorCheck->execute([$actor['id']]);$currentActor=$actorCheck->fetch();
+            if (!$currentActor || $currentActor['role'] !== 'admin' || !(int)$currentActor['active']) reject(403, 'Administrator access is required');
+            $q=$db->prepare('SELECT id,role,category,active FROM ome_users WHERE id=? FOR UPDATE');$q->execute([$id]);$target=$q->fetch();
+            if (!$target) reject(404, 'Account not found. Refresh the list and try again.');
+            if ($target['role']==='admin' && (int)$target['active'] && ($action==='delete-user' || $role!=='admin')) {
+                $count=(int)$db->query("SELECT COUNT(*) FROM ome_users WHERE role='admin' AND active=1")->fetchColumn();
+                if ($count<=1) reject(409, 'At least one active administrator must remain.');
+            }
+            if ($action==='delete-user') {
+                $db->prepare('DELETE FROM user_sessions WHERE user_id=?')->execute([$id]);
+                $db->prepare('DELETE FROM ome_users WHERE id=?')->execute([$id]);
+                ome_log_change($db,$actor,'accounts','delete-user',$id);
+            } elseif ($target['role']!==$role || $target['category']!==$category) {
+                $db->prepare('UPDATE ome_users SET role=?,category=? WHERE id=?')->execute([$role,$category,$id]);
+                $db->prepare('DELETE FROM user_sessions WHERE user_id=?')->execute([$id]);
+                ome_log_change($db,$actor,'accounts','update-user-access',$id);
+            }
+            $db->commit();
+        } catch (Throwable $e) {if($db->inTransaction())$db->rollBack();throw $e;}
+        send(200,['ok'=>true]);
+    }
     if ($method === 'POST' && $action === 'submissions') {
         $submissionUser = require_user($db);
         if ($submissionUser['role'] === 'viewer') reject(403, 'View-only accounts cannot submit surveys');

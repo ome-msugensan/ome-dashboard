@@ -30,9 +30,9 @@
         <tbody>${(data.counts || []).map(row => `<tr><th scope="row">${esc(roles[row.role] || row.role)}</th><td>${Number(row.active) ? 'Active' : 'Inactive'}</td><td>${Number(row.total)}</td></tr>`).join('')}</tbody></table></div></div></section>`;
       return;
     }
-    const { users } = data;
+    let { users } = data;
     root.innerHTML = `<section class="users-page">
-      <header class="account-banner"><span class="account-kicker">OFFICE OF MONITORING AND EVALUATION</span><h1>Manage Users</h1><p>Create and review access to the OME website.</p></header>
+      <header class="account-banner"><span class="account-kicker">OFFICE OF MONITORING AND EVALUATION</span><h1>Manage Users</h1><p>Create accounts and manage access to the OME website.</p></header>
       <div class="card users-layout users-create-layout"><div><span class="account-kicker">ACCOUNT MANAGEMENT</span><h2>Add a User</h2><p class="muted small">Viewer accounts can browse OME pages but cannot add, edit, delete, or submit records. Share the temporary password privately.</p>
         <form id="addUserForm" class="account-form">
           <div class="field"><label for="newUserName">Full name</label><input id="newUserName" maxlength="150" autocomplete="off" required></div>
@@ -42,7 +42,31 @@
           <div class="field"><label for="newUserPassword">Temporary password</label><div class="account-password"><input id="newUserPassword" type="password" minlength="5" maxlength="128" autocomplete="new-password" required><button type="button" class="account-reveal" data-password="newUserPassword" data-label="temporary password" aria-label="Show temporary password" aria-pressed="false">Show</button></div><p class="small muted">At least 5 characters. Do not reuse the shared admin passcode.</p></div>
           <div class="account-message${notice ? ' is-success' : ''}" id="newUserError" role="status" aria-live="polite">${esc(notice)}</div><button class="btn" type="submit">Create account</button>
         </form></div>
-      <div><h2>Accounts <span class="muted">(${users.length})</span></h2><p class="muted small">Existing accounts and their access levels.</p><div class="users-list" role="list">${users.map(user => `<div class="users-item" role="listitem"><strong>${esc(user.full_name)}</strong><span>${esc(user.email)}</span><small>${user.role === 'admin' ? 'Admin · OME staff' : (user.role === 'viewer' ? 'Viewer · ' : 'User · ') + esc(categoryNames[user.category] || 'User')}${Number(user.active) ? '' : ' · Inactive'}</small></div>`).join('') || '<p class="muted">No accounts yet.</p>'}</div></div></div></section>`;
+      <div><h2>Accounts <span class="muted" id="users-count">(${users.length})</span></h2><p class="muted small">Review account access, change an account type, or delete an account.</p><p class="account-message" id="users-list-message" role="status" aria-live="polite"></p><div class="users-list" role="list"></div></div></div></section>`;
+    const list=root.querySelector('.users-list'),listMessage=root.querySelector('#users-list-message');
+    function showList(message='') {
+      root.querySelector('#users-count').textContent=`(${users.length})`;
+      list.innerHTML=users.map(user=>{const own=Number(user.id)===Number(O.Store.user?.id);const roleLabel=user.role==='admin'?'Admin · OME staff':(user.role==='viewer'?'Viewer · ':'User · ')+(categoryNames[user.category]||'User');return `<div class="users-item" role="listitem"><div class="users-identity"><strong>${esc(user.full_name)}</strong><span>${esc(user.email)}</span></div><div class="users-item-bottom"><small>${esc(roleLabel)}${Number(user.active)?'':' · Inactive'}${own?' · Your account':''}</small>${own?'':`<div class="users-actions"><button type="button" class="btn ghost" data-edit-access="${Number(user.id)}" aria-label="Edit access for ${esc(user.full_name)}">Edit Access</button><button type="button" class="btn ghost users-delete" data-delete-user="${Number(user.id)}" aria-label="Delete account for ${esc(user.full_name)}">Delete</button></div>`}</div></div>`;}).join('')||'<p class="muted users-empty">No accounts yet.</p>';
+      listMessage.textContent=message;listMessage.className='account-message'+(message?' is-success':'');
+    }
+    async function reloadList(message) {const updated=await api('users');users=updated.users;showList(message);}
+    function editAccess(user,trigger) {
+      const dialog=document.createElement('dialog');dialog.className='users-dialog';dialog.setAttribute('aria-labelledby','users-edit-title');
+      dialog.innerHTML=`<form class="account-form"><header><div><h2 id="users-edit-title">Edit Account Access</h2><p class="muted">${esc(user.full_name)} · ${esc(user.email)}</p></div><button class="btn ghost" type="button" data-close aria-label="Close">×</button></header><div class="users-dialog-body"><div class="field"><label for="editUserRole">Account type</label><select id="editUserRole"><option value="viewer">Viewer (read-only)</option><option value="admin">Administrator (OME staff)</option>${user.role==='user'?'<option value="user">Standard user</option>':''}</select><p class="account-help" id="editUserRoleHelp"></p></div><div class="field" id="editUserCategoryField"><label for="editUserCategory">University group</label><select id="editUserCategory"><option value="faculty">Faculty</option><option value="staff">Staff</option><option value="student">Student</option></select></div><p class="muted small">Changing access signs the user out of existing sessions.</p><p class="account-message" data-error role="alert"></p></div><footer><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn" type="submit">Save Access</button></footer></form>`;
+      root.append(dialog);const form=dialog.querySelector('form'),roleInput=dialog.querySelector('#editUserRole'),category=dialog.querySelector('#editUserCategory'),categoryField=dialog.querySelector('#editUserCategoryField');
+      roleInput.value=user.role;category.value=['faculty','staff','student'].includes(user.category)?user.category:'staff';
+      const updateHelp=()=>{categoryField.hidden=roleInput.value==='admin';dialog.querySelector('#editUserRoleHelp').textContent=roleInput.value==='admin'?'Administrators can manage website data and accounts.':roleInput.value==='viewer'?'Viewers can open pages in read-only mode.':'Standard users have the access assigned to that account type.';};
+      roleInput.onchange=updateHelp;updateHelp();dialog.querySelectorAll('[data-close]').forEach(button=>button.onclick=()=>dialog.close());
+      dialog.addEventListener('close',()=>{dialog.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});
+      form.onsubmit=async event=>{event.preventDefault();const button=form.querySelector('[type=submit]'),error=form.querySelector('[data-error]');button.disabled=true;error.textContent='';try{await api('update-user-access','POST',{id:Number(user.id),role:roleInput.value,category:roleInput.value==='admin'?'ome_staff':category.value});}catch(e){error.textContent=e.message;button.disabled=false;return;}dialog.close();try{await reloadList('Account access updated.');}catch(_){listMessage.textContent='Access was updated, but the list could not refresh. Reload the page.';listMessage.className='account-message is-error';}};
+      dialog.showModal();roleInput.focus();
+    }
+    list.onclick=async event=>{const edit=event.target.closest('[data-edit-access]'),del=event.target.closest('[data-delete-user]'),button=edit||del;if(!button)return;const user=users.find(item=>Number(item.id)===Number(button.dataset.editAccess||button.dataset.deleteUser));if(!user)return;
+      if(edit){editAccess(user,button);return;}
+      if(!await window.omeConfirm({title:'Delete Account?',message:`Delete the account for ${user.full_name} (${user.email})? They will be signed out and will no longer be able to access the website. This cannot be undone.`,action:'Delete Account',destructive:true}))return;
+      button.disabled=true;try{await api('delete-user','POST',{id:Number(user.id)});}catch(e){listMessage.textContent=e.message;listMessage.className='account-message is-error';button.disabled=false;return;}try{await reloadList('Account deleted.');}catch(_){listMessage.textContent='Account was deleted, but the list could not refresh. Reload the page.';listMessage.className='account-message is-error';}
+    };
+    showList();
     const form = root.querySelector('#addUserForm');
     enablePasswordToggles(form);
     const role = root.querySelector('#newUserRole');

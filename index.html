@@ -8,15 +8,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" href="img/favicon.png">
-  <link rel="stylesheet" href="css/styles.css?v=20261124-centered-numbers">
+  <link rel="stylesheet" href="css/styles.css?v=20261217-manage-users">
   <template id="ome-section-styles">
   <link rel="stylesheet" href="css/reports.css?v=20261126-letterhead">
   <link rel="stylesheet" href="css/survey.css?v=20261108-title-case-v7">
   <link rel="stylesheet" href="css/kpi.css?v=20261215-kpi-office-display">
   <link rel="stylesheet" href="css/dpcr.css?v=20261216-dpcr-trash-page">
-  <link rel="stylesheet" href="css/infrastructure.css?v=20261124-target-actual">
-  <link rel="stylesheet" href="css/infrastructure-gallery.css?v=20261216-cards">
-  <link rel="stylesheet" href="css/finance.css?v=20261216-manage">
+  <link rel="stylesheet" href="css/infrastructure.css?v=20261217-usability">
+  <link rel="stylesheet" href="css/infrastructure-gallery.css?v=20261217-image-zoom">
+  <link rel="stylesheet" href="css/finance.css?v=20261217-execution-columns">
   <link rel="stylesheet" href="css/publications.css?v=20261202-change-log">
   <link rel="stylesheet" href="css/annual-report.css?v=20261115-confirm-v1">
   <link rel="stylesheet" href="css/annual-reader.css?v=20261110-annual-reader-v2">
@@ -56,7 +56,7 @@
         <div class="mobile-nav-section"><button type="button" class="mobile-nav-heading">Licensure</button>
           <a href="#/licensure" data-route="licensure">Performance Dashboard</a><a href="#/licensure-topnotchers" data-route="licensure-topnotchers">Topnotchers</a><a href="#/licensure-manage" data-route="licensure-manage" data-manage-data>Manage Data</a>
         </div>
-        <div class="mobile-nav-section"><button type="button" class="mobile-nav-heading">University KPI Monitoring</button><a href="#/kpi" data-route="kpi">KPI Dashboard</a><a href="#/dpcr" data-route="dpcr">DPCR Records</a><a href="#/dpcr-trash" data-route="dpcr-trash" data-admin-only>Recently Deleted</a><a href="#/kpi-manage" data-route="kpi-manage" data-manage-data>Manage Data</a></div>
+        <div class="mobile-nav-section"><button type="button" class="mobile-nav-heading">University KPI Monitoring</button><a href="#/kpi" data-route="kpi">KPI Dashboard</a><a href="#/dpcr" data-route="dpcr" data-admin-only>DPCR Records</a><a href="#/dpcr-trash" data-route="dpcr-trash" data-admin-only>Recently Deleted</a><a href="#/kpi-manage" data-route="kpi-manage" data-manage-data>Manage Data</a></div>
         <div class="mobile-nav-section"><button type="button" class="mobile-nav-heading">Financial Performance</button><a href="#/finance" data-route="finance">Budget Dashboard</a><a href="#/finance-findings" data-route="finance-findings">Findings &amp; Recommendations</a><a href="#/finance-annexes" data-route="finance-annexes">Line Items &amp; Execution Report</a><a href="#/finance-manage" data-route="finance-manage" data-manage-data>Manage Data</a></div>
         <div class="mobile-nav-section"><button type="button" class="mobile-nav-heading">Infrastructure Projects</button><a href="#/infrastructure" data-route="infrastructure">Project Dashboard</a><a href="#/infrastructure-manage" data-route="infrastructure-manage" data-manage-data hidden>Manage Data</a></div>
         <div class="mobile-nav-section"><button type="button" class="mobile-nav-heading">Publications</button><a href="#/publications-dashboard" data-route="publications-dashboard">Summary Dashboard</a><a href="#/publications" data-route="publications">Scopus-Indexed Publications</a><a href="#/publication-rankings" data-route="publication-rankings">Department Rankings</a><a href="#/faculty-rankings" data-route="faculty-rankings">Faculty Rankings</a><a href="#/publications-unpublished" data-route="publications-unpublished" hidden>Unpublished Publications</a><a href="#/publications-manage" data-route="publications-manage" data-manage-data hidden>Manage Data</a></div>
@@ -174,7 +174,7 @@
   <script src="js/confirm-dialog.js?v=20261115-confirm-v1"></script>
   <script src="js/workspace-ui.js?v=2"></script>
   <script src="js/numeric-alignment.js?v=20261124-centered-affiliations"></script>
-  <script src="js/section-loader.js?v=42"></script>
+  <script src="js/section-loader.js?v=49"></script>
   <script>
     const mobileMenu = document.getElementById('mobileMenu');
     const mobileNavToggle = document.getElementById('mobileNavToggle');
@@ -471,6 +471,7 @@
       mobileNavToggle.hidden = !currentUser;
       document.getElementById('topbarSignIn').hidden = Boolean(currentUser) || name !== 'home';
       if (!currentUser) { sectionNav.hidden = true; if (name === 'home') renderHome(); else { window.OMEHome?.unmount(); renderAuth(); } window.scrollTo(0, 0); return; }
+      if (currentUser.role !== 'admin' && (name === 'dpcr' || name === 'dpcr-trash')) { location.replace('#/kpi'); return; }
       if (currentUser.role === 'viewer' && viewerDestinations.has(name)) {
         location.replace('#/' + viewerDestinations.get(name));
         return;
@@ -504,8 +505,19 @@
       }
     }
     window.addEventListener('ome:survey-refresh', route);
-    window.addEventListener('hashchange', () => {
+    window.addEventListener('hashchange', event => {
       setSidebarOpen(false);
+      const oldHash = new URL(event.oldURL).hash, newHash = new URL(event.newURL).hash;
+      const [oldRoute, oldQuery] = oldHash.split('?'), [newRoute, newQuery] = newHash.split('?');
+      if (oldRoute === '#/infrastructure' && newRoute === oldRoute) {
+        const before = new URLSearchParams(oldQuery), after = new URLSearchParams(newQuery);
+        const oldProject = before.get('project'), newProject = after.get('project');
+        before.delete('project'); after.delete('project');
+        if (oldProject !== newProject && before.toString() === after.toString()) {
+          window.dispatchEvent(new Event('ome:infra-project-history'));
+          return;
+        }
+      }
       route();
     });
     route();

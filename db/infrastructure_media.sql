@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS infrastructure_media (
+ id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ report_id INT UNSIGNED NOT NULL,
+ category VARCHAR(20) NOT NULL,
+ image_date DATE NULL,
+ mime VARCHAR(20) NOT NULL,
+ image_data MEDIUMBLOB NOT NULL,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ KEY infra_media_report (report_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

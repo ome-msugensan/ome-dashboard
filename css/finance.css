@@ -33,7 +33,12 @@
 table .fin-total td { background: var(--gold-soft); color: var(--brand-dark); font-weight: 700; }
 .fin-lines td:first-child { width: 18%; }
 .fin-lines, .fin-exec { min-width: 760px; }
-.fin-exec { min-width: 980px; font-size: .84rem; }
+.fin-exec { min-width: 1380px; table-layout: auto; font-size: .84rem; }
+.fin-page .fin-exec :is(th, td) { overflow-wrap: normal; word-break: normal; }
+.fin-page .fin-exec :is(th, td):first-child { min-width: 92px; white-space: nowrap; }
+.fin-page .fin-exec :is(th, td):nth-child(2) { min-width: 78px; white-space: nowrap; text-align: center; }
+.fin-page .fin-exec th.num { min-width: 135px; white-space: normal; }
+.fin-page .fin-exec td.num { white-space: nowrap; }
 .fin-signatories { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); font-size: .9rem; color: var(--muted); }
 .fin-signatories span { display: block; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
 .fin-signatories b { display: block; color: var(--ink); text-transform: uppercase; margin-top: 4px; }

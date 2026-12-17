@@ -21,6 +21,7 @@ try {
     $db=new PDO(sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4',$config['db_host'],$config['db_port'],$config['db_name']),$config['db_user'],$config['db_password'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false]);
     $user=ome_current_user($db);
     if (!$user) reply(401,['error'=>'Please sign in to continue.']);
+    if ($user['role']!=='admin') reply(403,['error'=>'Administrator access is required.']);
     $method=$_SERVER['REQUEST_METHOD']??'GET';
     $action=$_GET['action']??'';
     if ($method==='GET' && $action==='list') {

@@ -25,6 +25,7 @@ try {
         history_send(400, ['error' => 'Invalid history filter.']);
     }
     $conditions = []; $values = [];
+    if ($user['role'] !== 'admin') $conditions[] = "module NOT IN ('accounts', 'dpcr')";
     if ($module !== '') { $conditions[] = 'module = ?'; $values[] = $module; }
     if ($before !== '') { $conditions[] = 'id < ?'; $values[] = $before; }
     $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
